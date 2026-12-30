@@ -1,0 +1,30 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Go 9x9</title><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%E2%9A%AA%3C/text%3E%3C/svg%3E">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#20302a;font:16px system-ui,sans-serif;color:#fff}canvas{display:block;touch-action:manipulation}#bar{position:fixed;top:0;left:0;right:0;padding:10px;text-align:center;text-shadow:0 1px 3px #000}button{font:inherit;margin:4px;padding:6px 14px;border:0;border-radius:6px;cursor:pointer}</style></head><body><div id="bar"><div id="msg"></div><button onclick="pass()">Pass</button><button onclick="reset()">New game</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script>
+const S=new THREE.Scene,C=new THREE.PerspectiveCamera(40,1,.1,200),R=new THREE.WebGLRenderer({antialias:true,alpha:true});document.body.appendChild(R.domElement);
+S.add(new THREE.AmbientLight(0xffffff,.6));const L=new THREE.DirectionalLight(0xffffff,.6);L.position.set(-5,10,12);S.add(L);
+function fit(d,y){const a=innerWidth/innerHeight;C.aspect=a;const k=d*Math.max(1,.95/a);C.position.set(0,-k*y,k);C.lookAt(0,0,0);C.updateProjectionMatrix();R.setSize(innerWidth,innerHeight);R.setPixelRatio(devicePixelRatio)}
+function mesh(g,c,x,y,z){const m=new THREE.Mesh(g,c.isMaterial||Array.isArray(c)?c:new THREE.MeshPhongMaterial({color:c}));m.position.set(x,y,z);S.add(m);return m}
+const box=(w,h,d)=>new THREE.BoxGeometry(w,h,d),say=t=>document.getElementById('msg').textContent=t,ray=new THREE.Raycaster;
+function onPick(list,f){R.domElement.addEventListener('pointerdown',e=>{ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},C);const h=ray.intersectObjects(list())[0];if(h)f(h.object)})}
+(function loop(){requestAnimationFrame(loop);R.render(S,C)})();
+const N=9,NAME=['','Black','White'];let b,turn,passes,prev,caps,over,stones=[],pts=[];
+mesh(box(10,10,.6),0xd9a95b,0,0,-.35);
+for(let i=0;i<N;i++){mesh(box(8,.03,.02),0x222222,0,i-4,-.04);mesh(box(.03,8,.02),0x222222,i-4,0,-.04)}
+for(const[x,y]of[[2,2],[6,2],[4,4],[2,6],[6,6]])mesh(new THREE.CircleGeometry(.09,16),0x222222,x-4,y-4,-.02);
+for(let i=0;i<81;i++){const p=mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({visible:false}),i%9-4,(i/9|0)-4,0);p.i=i;pts.push(p)}
+const adj=i=>[i%9>0&&i-1,i%9<8&&i+1,i>8&&i-9,i<72&&i+9].filter(v=>v!==false);
+function group(a,i){const g=[i],seen=new Set(g),lib=new Set;for(const c of g)for(const n of adj(c)){if(!a[n])lib.add(n);else if(a[n]===a[i]&&!seen.has(n)){seen.add(n);g.push(n)}}return{g,lib:lib.size}}
+function draw(){stones.forEach(s=>S.remove(s));stones=[];b.forEach((v,i)=>{if(v){const s=mesh(new THREE.SphereGeometry(.46,24,16),new THREE.MeshPhongMaterial({color:v===1?0x111111:0xf4f4f4,shininess:60}),i%9-4,(i/9|0)-4,.14);s.scale.z=.45;stones.push(s)}})}
+const status=t=>say((t?t+' ':'')+NAME[turn]+' to move. Captured: Black '+caps[1]+', White '+caps[2]);
+function play(i){if(over||b[i])return;const a=b.slice();a[i]=turn;let n=0;
+for(const j of adj(i))if(a[j]===3-turn){const q=group(a,j);if(!q.lib){q.g.forEach(k=>a[k]=0);n+=q.g.length}}
+if(!group(a,i).lib)return status('Suicide is not allowed.');
+if(a.join()===prev)return status('Ko: play elsewhere first.');
+prev=b.join();b=a;caps[turn]+=n;passes=0;turn=3-turn;draw();status()}
+function pass(){if(over)return;prev='';turn=3-turn;if(++passes<2)return status('Pass.');over=true;
+const s=[0,0,7],seen=new Set;b.forEach((v,i)=>{if(v)s[v]++;else if(!seen.has(i)){const g=[i],c=new Set;seen.add(i);for(const k of g)for(const n of adj(k)){if(b[n])c.add(b[n]);else if(!seen.has(n)){seen.add(n);g.push(n)}}if(c.size===1)s[[...c][0]]+=g.length}});
+say((s[1]>s[2]?'Black':'White')+' wins. Black '+s[1]+', White '+s[2]+' (includes 7 komi)')}
+function reset(){b=Array(81).fill(0);turn=1;passes=0;prev='';caps=[0,0,0];over=false;draw();status()}
+onPick(()=>pts,p=>play(p.i));onresize=()=>fit(17,.45);onresize();reset();
+</script><a href="../index.html" aria-label="All games" title="All games" onpointerdown="event.stopPropagation()" style="position:fixed;left:6px;bottom:calc(6px + env(safe-area-inset-bottom,0px));z-index:99;width:34px;height:34px;border-radius:50%;background:#000a;color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font:20px/1 system-ui,sans-serif;text-decoration:none">&#8962;</a></body></html>

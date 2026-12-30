@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hand Clapping</title><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%91%8F%3C/text%3E%3C/svg%3E">
+<meta name="claude:search" content="A hand clapping rhythm and memory game. A partner claps a pattern and you repeat it with buttons or keys, one move longer each round. Animated hands and clap sounds on a bright blue background.">
+<style>
+:root{--bg:#2b3fc4;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#151a4a}}
+:root[data-theme="dark"]{--bg:#151a4a}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:#fff;font-family:system-ui,sans-serif;display:flex;flex-direction:column;text-align:center;overflow:hidden}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 20px}
+header b{display:block;font-size:2.6rem;line-height:1}
+h1{margin:0;font-size:clamp(1rem,4vw,1.6rem)}
+#stage{flex:1;min-height:0;position:relative}
+canvas{display:block;position:absolute;inset:0}
+#msg{font-size:clamp(1.1rem,4.5vw,1.6rem);font-weight:800;min-height:2.6em;padding:0 12px}
+nav{display:flex;gap:8px;justify-content:center;padding:0 12px 12px}
+button{flex:1;max-width:120px;border:2px solid #ffd23f;border-radius:14px;padding:12px 4px;font:800 1.1rem system-ui,sans-serif;background:transparent;color:#fff;cursor:pointer}
+#nums button,button[aria-pressed=true]{background:#ffd23f;color:#1b1f4a}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button:disabled{opacity:.55}
+</style>
+</head>
+<body>
+<header>
+  <div>Round<b id="round">0</b></div>
+  <h1>Hand Clapping<br><small>Copy your partner</small></h1>
+  <div>Best<b id="best">0</b></div>
+</header>
+<div id="stage"></div>
+<div id="msg" aria-live="polite">Press Start and watch your partner</div>
+<nav><button id="start">Start</button></nav>
+<nav id="nums">
+  <button data-m="L">Left (A)</button>
+  <button data-m="C">Clap (Space)</button>
+  <button data-m="B">Both (W)</button>
+  <button data-m="R">Right (D)</button>
+</nav>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $ = id => document.getElementById(id), stage = $('stage');
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+stage.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, 1, .1, 100);
+scene.add(new THREE.HemisphereLight(0xfff4ec, 0x4a3550, .75));
+const sun = new THREE.DirectionalLight(0xffffff, .6);
+sun.position.set(3, 5, 6);
+scene.add(sun);
+// ---- smooth skin: hands are described as distance fields, then meshed (surface nets)
+const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a-b), 0)/k; return Math.min(a, b) - h*h*k/4; };
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x-a)/(b-a))); return t*t*(3-2*t); };
+function cone(x, y, z, a, b, ra, rb){ // tapered capsule
+  const dx = b[0]-a[0], dy = b[1]-a[1], dz = b[2]-a[2];
+  const t = Math.min(1, Math.max(0, ((x-a[0])*dx + (y-a[1])*dy + (z-a[2])*dz)/(dx*dx+dy*dy+dz*dz)));
+  return Math.hypot(x-a[0]-dx*t, y-a[1]-dy*t, z-a[2]-dz*t) - (ra + (rb-ra)*t);
+}
+function skinGeo(f, min, max, step, tint){
+  const n = min.map((m, i) => Math.ceil((max[i]-m)/step) + 1);
+  const id = (i, j, k) => i + n[0]*(j + n[1]*k);
+  const val = new Float32Array(n[0]*n[1]*n[2]), cell = new Int32Array(val.length).fill(-1);
+  const pos = [], col = [], index = [];
+  for (let k=0;k<n[2];k++) for (let j=0;j<n[1];j++) for (let i=0;i<n[0];i++)
+    val[id(i,j,k)] = f(min[0]+i*step, min[1]+j*step, min[2]+k*step);
+  for (let k=0;k<n[2]-1;k++) for (let j=0;j<n[1]-1;j++) for (let i=0;i<n[0]-1;i++){
+    const sum = [0,0,0]; let count = 0;
+    for (let c=0;c<8;c++) for (let d=0;d<3;d++){
+      if (c & (1<<d)) continue;
+      const p = [c&1, (c>>1)&1, (c>>2)&1], q = p.slice(); q[d] = 1;
+      const a = val[id(i+p[0], j+p[1], k+p[2])], b = val[id(i+q[0], j+q[1], k+q[2])];
+      if ((a<0) === (b<0)) continue;
+      p[d] = a/(a-b);
+      sum[0] += p[0]; sum[1] += p[1]; sum[2] += p[2]; count++;
+    }
+    if (!count) continue;
+    const v = [i,j,k].map((g, d) => min[d] + (g + sum[d]/count)*step);
+    cell[id(i,j,k)] = pos.length/3;
+    pos.push(...v);
+    col.push(...tint(...v));
+  }
+  const stride = [1, n[0], n[0]*n[1]];
+  for (let k=1;k<n[2]-1;k++) for (let j=1;j<n[1]-1;j++) for (let i=1;i<n[0]-1;i++){
+    const p = id(i,j,k);
+    for (let d=0;d<3;d++){
+      const inside = val[p] < 0;
+      if (inside === (val[p+stride[d]] < 0)) continue;
+      const u = stride[(d+1)%3], w = stride[(d+2)%3];
+      const q = [cell[p-u-w], cell[p-w], cell[p], cell[p-u]];
+      if (q.includes(-1)) continue;
+      if (!inside) q.reverse();
+      index.push(q[0],q[1],q[2], q[0],q[2],q[3]);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}
+// mottled skin with redder joints
+function tone(base, spots){
+  const c = new THREE.Color(base), red = new THREE.Color(0xb4453c);
+  return (x, y, z) => {
+    let r = 0;
+    spots.forEach(s => r = Math.max(r, 1 - Math.hypot(x-s[0], y-s[1])/s[2]));
+    const out = c.clone().lerp(red, r*.4);
+    const noise = 1 + .035*Math.sin(x*23+y*7)*Math.sin(y*29+z*17) + .025*Math.sin(z*41+x*37);
+    return [out.r*noise, out.g*noise, out.b*noise];
+  };
+}
+const mat = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.62});
+// hand with n fingers out, palm toward the camera
+function handGeo(skin, n){
+  const F = [[-.48,1.15,.19],[-.16,1.3,.2],[.17,1.2,.19],[.48,.95,.165]]; // x, length, radius
+  const thumb = n === 5 ? [[-.4,-.55,.08],[-1,.05,.14],[-1.35,.55,.16]] : [[-.4,-.55,.08],[-.72,.02,.34],[-.12,.16,.52]];
+  const f = (x, y, z) => {
+    let hand = cone(x,y,z, [0,-.9,0], [0,-.2,0], .5, .6);
+    F.forEach(([fx, len, r], i) => {
+      hand = smin(hand, cone(x,y,z, [fx*.6,-.6,0], [fx,.4,0], .26, r*1.2), .2);
+      if (i >= n) return;
+      let d = cone(x,y,z, [fx,.4,0], [fx*1.3,.4+len,0], r, r*.8);
+      for (const c of [.4+len*.38, .4+len*.7]) d += .014*Math.exp(-(((y-c)/.03)**2));
+      hand = smin(hand, d, .055);
+    });
+    let t = smin(cone(x,y,z, thumb[0], thumb[1], .34, .23), cone(x,y,z, thumb[1], thumb[2], .23, .18), .08);
+    hand = smin(hand, n === 5 ? t : cone(x,y,z, [-.4,-.55,.08], [-.6,-.15,.25], .34, .25), .16);
+    return smin(hand, cone(x,y,z, [0,-2.4,0], [0,-.9,0], .5, .5), .25);
+  };
+  const group = new THREE.Group();
+  const add = geo => group.add(new THREE.Mesh(geo, mat));
+  add(skinGeo(f, [-1.7,-2.95,-.75], [1,2.2,.85], .055,
+    tone(skin, F.map(v => [v[0]*1.3, .4+v[1], .45]))));
+  F.forEach(([fx, len, r], i) => {
+    if (i < n) return;
+    const R = .157 - (i === 3 ? .012 : 0), base = tone(skin, [[fx, .74, .3]]);
+    const curled = (x, y, z) => smin(cone(x,y,z, [fx,.4,0], [fx,.7,.22], R, R),
+      cone(x,y,z, [fx,.7,.22], [fx*.94,.22,.4], R, R*.88), .04);
+    const shade = (x, y, z) => { // darker along the sides, so each finger reads separately
+      const k = 1 - .38*smooth(R*.45, R, Math.abs(x - fx*.97));
+      return base(x, y, z).map(v => v*k);
+    };
+    add(skinGeo(curled, [fx-.25,-.05,-.22], [fx+.25,.95,.62], .03, shade));
+  });
+  if (n < 5) add(skinGeo((x, y, z) => smin(cone(x,y,z, [-.6,-.15,.25], [-.62,.02,.46], .24, .2),
+    cone(x,y,z, [-.62,.02,.46], [-.1,.13,.61], .2, .15), .05),
+    [-.95,-.5,0], [.15,.35,.85], .03, tone(skin, [[-.62,.02,.35]])));
+  return group;
+}
+function makeHand(skin, sleeve, side, near){
+  const root = new THREE.Group();
+  root.add(handGeo(skin, 5));
+  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(.6, .7, 1.3, 32),
+    new THREE.MeshStandardMaterial({color:sleeve, roughness:.9}));
+  cuff.position.y = -2.7;
+  root.add(cuff);
+  root.scale.set(side*.55, .55, .55);
+  scene.add(root);
+  return {root, side, near, home:new THREE.Vector3(side*1.6, near ? -1.5 : .7, near ? 1.6 : -1)};
+}
+const mine = [-1,1].map(s => makeHand(0xd99a74, 0xffd23f, s, true));
+const theirs = [-1,1].map(s => makeHand(0x9a6248, 0xff5d73, s, false));
+const acts = {me:null, them:null};
+
+let audio;
+function clapSound(){
+  audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+  const len = audio.sampleRate*.09, buf = audio.createBuffer(1, len, audio.sampleRate), d = buf.getChannelData(0);
+  for (let i=0;i<len;i++) d[i] = (Math.random()*2-1) * Math.pow(1-i/len, 4);
+  const src = audio.createBufferSource(), filter = audio.createBiquadFilter();
+  src.buffer = buf; filter.type = 'bandpass'; filter.frequency.value = 1300;
+  src.connect(filter).connect(audio.destination);
+  src.start();
+}
+const NAMES = {L:'Left', C:'Clap', B:'Both', R:'Right'};
+function act(who, move){
+  acts[who] = {move, start:performance.now()};
+  setTimeout(clapSound, 150);
+}
+let seq = [], step = 0, turn = false, best = 0, timers = [];
+const say = t => $('msg').textContent = t;
+function later(fn, ms){ timers.push(setTimeout(fn, ms)); }
+function nextRound(){
+  turn = false; step = 0;
+  seq.push('LCBR'[Math.random()*4|0]);
+  $('round').textContent = seq.length;
+  say('Watch…');
+  const beat = Math.max(380, 750 - seq.length*30);
+  seq.forEach((m, i) => later(() => { act('them', m); say(NAMES[m]); }, 600 + i*beat));
+  later(() => { turn = true; say('Your turn'); }, 600 + seq.length*beat);
+}
+function press(m){
+  if (!turn){ return; }
+  act('me', m);
+  if (m !== seq[step]){
+    turn = false;
+    say(`Oops, that was ${NAMES[seq[step]]}. You reached round ${seq.length}.`);
+    $('start').disabled = false;
+    return;
+  }
+  act('them', m);
+  if (++step === seq.length){
+    turn = false;
+    best = Math.max(best, seq.length);
+    $('best').textContent = best;
+    say('Nice clapping!');
+    later(nextRound, 800);
+  } else say(`Good, ${seq.length - step} to go`);
+}
+$('start').onclick = () => {
+  timers.forEach(clearTimeout); timers = []; seq = [];
+  $('start').disabled = true;
+  nextRound();
+};
+document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => press(b.dataset.m));
+addEventListener('keydown', e => {
+  const m = {a:'L', d:'R', w:'B', ' ':'C'}[e.key.toLowerCase()];
+  if (m){ e.preventDefault(); if (!e.repeat) press(m); }
+});
+
+const goal = new THREE.Vector3();
+function move(h, a, now){
+  let p = 0, turnY = 0;
+  if (a){
+    const t = (now - a.start)/340;
+    const own = a.move === 'C';
+    const uses = own || a.move === 'B' || (a.move === 'L') === (h.side < 0);
+    if (t < 1 && uses){
+      p = Math.sin(t*Math.PI);
+      if (own){ goal.set(h.side*.16, h.home.y + .2, h.home.z); turnY = -h.side*1.35; }
+      else goal.set(h.side*1.1, -.35, h.near ? .45 : .15);
+    }
+  }
+  h.root.position.copy(h.home);
+  if (p) h.root.position.lerp(goal, p);
+  h.root.rotation.y = turnY*p;
+  h.root.rotation.x = p && a.move !== 'C' ? (h.near ? -.3 : .3)*p : 0;
+}
+new ResizeObserver(() => {
+  const w = stage.clientWidth, h = stage.clientHeight, t = Math.tan(20*Math.PI/180);
+  renderer.setSize(w, h);
+  camera.aspect = w/h;
+  const dist = Math.max(3/(t*camera.aspect), 3/t);
+  camera.position.set(0, dist*.22, dist);
+  camera.lookAt(0, -.5, 0);
+  camera.updateProjectionMatrix();
+}).observe(stage);
+renderer.setAnimationLoop(now => {
+  mine.forEach(h => move(h, acts.me, now));
+  theirs.forEach(h => move(h, acts.them, now));
+  renderer.render(scene, camera);
+});
+</script>
+<a href="../index.html" aria-label="All games" title="All games" onpointerdown="event.stopPropagation()" style="position:fixed;left:6px;top:76px;z-index:99;width:34px;height:34px;border-radius:50%;background:#000a;color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font:20px/1 system-ui,sans-serif;text-decoration:none">&#8962;</a></body>
+</html>

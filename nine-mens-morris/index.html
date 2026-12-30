@@ -1,0 +1,64 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nine Men’s Morris</title><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%94%B7%3C/text%3E%3C/svg%3E">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#14213d;color:#fff;font:700 18px system-ui,sans-serif;touch-action:none}canvas{display:block}#hud{position:fixed;top:8px;width:100%;text-align:center;pointer-events:none}</style></head><body><div id="hud"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script>
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(45,1,.1,200),ren=new THREE.WebGLRenderer({antialias:true});
+ren.setClearColor(0x14213d);document.body.appendChild(ren.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x333355,1));
+function size(){ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;const k=Math.max(1,1/cam.aspect);cam.position.set(0,20*k,15*k);cam.lookAt(0,0,0);cam.updateProjectionMatrix()}
+addEventListener("resize",size);size();
+function add(g,c,x,y,z){const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);scene.add(m);return m}
+const box=(w,h,d,c,x=0,z=0,y=.5)=>add(new THREE.BoxGeometry(w,h,d),c,x,y,z),ball=(r,c,x=0,z=0)=>add(new THREE.SphereGeometry(r,16,12),c,x,.5,z);
+box(15,.2,15,0xd9a066,0,0,-.2);
+const say=t=>document.getElementById("hud").textContent=t,ray=new THREE.Raycaster(),mouse=new THREE.Vector2(),keys={};
+let px=null,on=false,over=false;
+function aim(e){mouse.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);ray.setFromCamera(mouse,cam);px=ray.ray.origin.x-ray.ray.direction.x*ray.ray.origin.y/ray.ray.direction.y}
+addEventListener("pointermove",aim);
+addEventListener("pointerdown",e=>{if(over)return location.reload();aim(e);on=true;tap()});
+addEventListener("keydown",e=>{keys[e.key]=1;if(e.key===" "){if(over)location.reload();on=true;fire()}});
+addEventListener("keyup",e=>keys[e.key]=0);
+function steer(p){if(keys.ArrowLeft){p.position.x-=.25;px=null}if(keys.ArrowRight){p.position.x+=.25;px=null}if(px!==null)p.position.x=px;p.position.x=Math.max(-6,Math.min(6,p.position.x))}
+function end(t){over=true;say(t+" Tap to play again.")}
+let tap=()=>{},fire=()=>{};
+function label(t,x,z,size=1.2){const v=document.createElement("canvas");v.width=v.height=64;const g=v.getContext("2d");g.font="bold 40px sans-serif";g.textAlign="center";g.fillStyle="#fff";g.strokeStyle="#000";g.lineWidth=5;g.strokeText(t,32,46);g.fillText(t,32,46);
+const o=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(v),depthTest:false}));o.position.set(x,1.3,z);o.scale.set(size,size,1);scene.add(o);return o}
+function line(a,b,c,r=.08){const p=new THREE.Vector3(a[0],.2,a[1]),q=new THREE.Vector3(b[0],.2,b[1]),m=add(new THREE.CylinderGeometry(r,r,p.distanceTo(q),8),c,0,0,0);m.position.copy(p).add(q).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),q.sub(p).normalize())}
+function update(){}
+const MILLS=[],ADJ=[...Array(24)].map(()=>[]);
+for(let r=0;r<3;r++){for(let k=0;k<8;k++){const a=r*8+k,b=r*8+(k+1)%8;ADJ[a].push(b);ADJ[b].push(a)}for(const k of[0,2,4,6])MILLS.push([r*8+k,r*8+k+1,r*8+(k+2)%8])}
+for(const k of[1,3,5,7]){MILLS.push([k,8+k,16+k]);for(const[a,b]of[[k,8+k],[8+k,16+k]]){ADJ[a].push(b);ADJ[b].push(a)}}
+const start=()=>({b:Array(24).fill(0),hand:{1:9,"-1":9},p:1,q:0});
+const inMill=(b,i)=>b[i]&&MILLS.some(m=>m.includes(i)&&m.every(j=>b[j]===b[i]));
+const count=(b,p)=>b.filter(v=>v===p).length;
+function moves(s){const{b,p}=s,out=[],fly=count(b,p)===3;
+const add=(f,t)=>{const n=b.slice();if(f>=0)n[f]=0;n[t]=p;if(!inMill(n,t))return out.push([f,t,-1]);
+let tg=n.map((v,i)=>i).filter(i=>n[i]===-p);const free=tg.filter(i=>!inMill(n,i));if(free.length)tg=free;if(!tg.length)return out.push([f,t,-1]);tg.forEach(x=>out.push([f,t,x]))};
+b.forEach((v,i)=>{if(s.hand[p]){if(!v)add(-1,i)}else if(v===p)(fly?b.map((x,j)=>j):ADJ[i]).forEach(j=>{if(!b[j])add(i,j)})});return out}
+function play(s,[f,t,x]){const b=s.b.slice(),hand={...s.hand};if(f<0)hand[s.p]--;else b[f]=0;b[t]=s.p;if(x>=0)b[x]=0;return{b,hand,p:-s.p,q:x>=0||f<0?0:s.q+1}}
+const lost=s=>(!s.hand[s.p]&&count(s.b,s.p)<3)||!moves(s).length;
+function score(s){const{b,p,hand}=s;let v=100*(count(b,p)+hand[p]-count(b,-p)-hand[-p]);
+for(const m of MILLS){const a=m.filter(j=>b[j]===p).length,o=m.filter(j=>b[j]===-p).length;if(!o)v+=[0,1,8,20][a];if(!a)v-=[0,1,8,20][o]}
+b.forEach((c,i)=>{if(c)v+=c*p*ADJ[i].filter(j=>!b[j]).length*2});return v}
+function search(s,d,a,z){if(lost(s))return-9999-d;if(!d)return score(s);
+for(const m of moves(s).sort((x,y)=>(y[2]>=0)-(x[2]>=0))){const v=-search(play(s,m),d-1,-z,-a);if(v>=z)return v;if(v>a)a=v}return a}
+function best(s){let a=-1e9,pick;for(const m of moves(s).sort(()=>Math.random()-.5)){const v=-search(play(s,m),2,-1e9,-a);if(v>a){a=v;pick=m}}return pick}
+const RING=[[-1,-1],[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0]],P=[];
+[6.5,4.3,2.1].forEach(h=>RING.forEach(([x,z])=>P.push([x*h,z*h])));
+ADJ.forEach((l,i)=>l.forEach(j=>{if(j>i)line(P[i],P[j],0x5c3d1e,.1)}));
+const spots=P.map(([x,z],i)=>{const m=ball(.32,0x5c3d1e,x,z);m.position.y=.15;m.i=i;return m});
+let S=start(),sel=-1,busy=false,pend=null,shown=[];
+function draw(msg){shown.forEach(o=>scene.remove(o));shown=[];S.b.forEach((v,i)=>{if(!v)return;const m=add(new THREE.CylinderGeometry(.75,.75,.45,28),v>0?0xfff3d6:0x222222,P[i][0],i===sel?1.2:.45,P[i][1]);m.i=i;shown.push(m)});
+spots.forEach(m=>m.material.color.set(0x5c3d1e));if(!busy&&sel>=0)moves(S).forEach(m=>{if(m[0]===sel)spots[m[1]].material.color.set(0x22c55e)});
+say("In hand: you "+S.hand[1]+", computer "+S.hand["-1"]+". "+msg)}
+function after(){sel=-1;pend=null;if(lost(S)){const t=S.p>0?"Computer wins.":"You win!";busy=true;draw(t);return end(t)}if(S.q>=100){busy=true;draw("Draw.");return end("Draw.")}
+busy=S.p<0;draw(busy?"Computer is thinking...":S.hand[1]?"Place a white piece.":"Move a white piece.");if(busy)setTimeout(()=>{S=play(S,best(S));after()},600)}
+tap=()=>{if(busy)return;const h=ray.intersectObjects(spots.concat(shown))[0];if(!h)return;const i=h.object.i;
+if(pend){const m=pend.find(m=>m[2]===i);if(m){S=play(S,m);after()}return}
+const from=S.hand[1]?-1:sel,opts=moves(S).filter(m=>m[0]===from&&m[1]===i);
+if(opts.length){if(opts[0][2]<0){S=play(S,opts[0]);return after()}
+pend=opts;sel=-1;const keep=S;S={...S,b:S.b.slice()};if(from>=0)S.b[from]=0;S.b[i]=1;draw("Mill! Tap a black piece to remove.");S=keep;return}
+if(!S.hand[1]){sel=S.b[i]===1?i:-1;draw(sel>=0?"Tap a green point.":"Tap a white piece.")}};
+function front(){const k=Math.max(1,.95/cam.aspect);cam.position.set(0,19*k,11*k);cam.lookAt(0,0,.3)}front();addEventListener("resize",front);
+after();
+
+let last=0,acc=0;(function loop(t=0){requestAnimationFrame(loop);acc+=Math.min(100,t-last);last=t;while(acc>16){acc-=16;if(on&&!over)update()}ren.render(scene,cam)})();
+</script><a href="../index.html" aria-label="All games" title="All games" onpointerdown="event.stopPropagation()" style="position:fixed;left:6px;bottom:calc(6px + env(safe-area-inset-bottom,0px));z-index:99;width:34px;height:34px;border-radius:50%;background:#000a;color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font:20px/1 system-ui,sans-serif;text-decoration:none">&#8962;</a></body></html>

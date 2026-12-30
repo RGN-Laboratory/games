@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sprouts</title><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%8C%B1%3C/text%3E%3C/svg%3E">
+<meta name="claude:search" content="A two-player version of Sprouts, the pencil-and-paper topology game by Conway and Paterson. Draw curves between spots without crossing lines, add a new spot, and make the last move to win.">
+<style>
+:root{--bg:#2b3fc4;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#151a4a}}
+:root[data-theme="dark"]{--bg:#151a4a}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:#fff;font-family:system-ui,sans-serif;display:flex;flex-direction:column;text-align:center;overflow:hidden;user-select:none;-webkit-user-select:none}
+h1{margin:10px 0 2px;font-size:1.4rem}
+p{margin:0 12px;font-size:.9rem}
+#stage{flex:1;min-height:0;position:relative;touch-action:none}
+canvas{display:block;position:absolute;inset:0;cursor:crosshair}
+#msg{font-weight:800;min-height:2.8em;padding:4px 12px}
+nav{display:flex;gap:10px;justify-content:center;padding:0 12px 14px}
+button,select{font:800 1rem system-ui,sans-serif;border:0;border-radius:10px;padding:10px 12px;background:#ffd23f;color:#1b1f4a}
+</style>
+</head>
+<body>
+<h1>Sprouts</h1>
+<p>Join spots without crossing. 3 lines per spot. Last move wins.</p>
+<div id="stage"></div>
+<div id="msg" aria-live="polite"></div>
+<nav>
+  <select id="count" aria-label="Starting spots"><option value="2">2 spots</option><option value="3" selected>3 spots</option><option value="4">4 spots</option><option value="5">5 spots</option></select>
+  <button id="give">I can’t move</button>
+  <button id="again">New game</button>
+</nav>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $ = id => document.getElementById(id), stage = $('stage');
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+stage.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, 1, .1, 100);
+scene.add(new THREE.AmbientLight(0xffffff, .7));
+const sun = new THREE.DirectionalLight(0xffffff, .45);
+sun.position.set(3, 8, 5);
+scene.add(sun);
+const paper = new THREE.Mesh(new THREE.BoxGeometry(10, .2, 10), new THREE.MeshStandardMaterial({color:0xfffdf5}));
+paper.position.y = -.2;
+scene.add(paper);
+const group = new THREE.Group();
+scene.add(group);
+
+const COLORS = [0xff5d73, 0x2f8f6a], NAMES = ['Red','Green'];
+let spots, lines, turn, phase, path = [], preview = null;
+const say = t => $('msg').textContent = t;
+const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const vec = p => new THREE.Vector3(p.x, 0, p.z);
+
+function tube(points, color){
+  const curve = new THREE.CatmullRomCurve3(points.map(vec));
+  const m = new THREE.Mesh(new THREE.TubeGeometry(curve, points.length*2, .06, 8),
+    new THREE.MeshStandardMaterial({color}));
+  group.add(m);
+  return m;
+}
+function addSpot(x, z, deg){
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(.22, 24, 16), new THREE.MeshStandardMaterial());
+  mesh.position.set(x, .05, z);
+  group.add(mesh);
+  const s = {x, z, deg, mesh};
+  spots.push(s);
+  paint(s);
+}
+// spots fade to grey once all three lives are used
+const paint = s => s.mesh.material.color.set([0x1b1f4a, 0x2f5bea, 0xf0a500, 0xb8b8b8][s.deg]);
+
+function newGame(){
+  group.children.slice().forEach(m => { group.remove(m); m.geometry.dispose(); m.material.dispose(); });
+  spots = []; lines = []; path = []; preview = null; turn = 0; phase = 'draw';
+  const n = +$('count').value;
+  for (let i=0;i<n;i++){
+    const a = i/n*Math.PI*2 - Math.PI/2;
+    addSpot(Math.cos(a)*2.2, Math.sin(a)*2.2, 0);
+  }
+  say('Red: drag from one spot to another');
+}
+function crosses(a, b, c, d){
+  const side = (p, q, r) => Math.sign((q.x-p.x)*(r.z-p.z) - (q.z-p.z)*(r.x-p.x));
+  return side(a,b,c)*side(a,b,d) < 0 && side(c,d,a)*side(c,d,b) < 0;
+}
+// returns why a curve is illegal, or nothing if it is fine
+function problem(p, from, to){
+  if (from === to ? from.deg > 1 : from.deg > 2 || to.deg > 2) return 'That spot has no room for this line';
+  const along = [0];
+  p.forEach((q, i) => i && along.push(along[i-1] + dist(q, p[i-1])));
+  const total = along[along.length-1];
+  if (total < 1.4) return 'That line is too short';
+  for (const s of spots) for (let i=0;i<p.length;i++){
+    const nearEnd = (s === from && along[i] < .6) || (s === to && total - along[i] < .6);
+    if (!nearEnd && dist(p[i], s) < .3) return 'Lines can’t pass through a spot';
+  }
+  const atEnd = q => dist(q, from) < .2 || dist(q, to) < .2;
+  for (let i=1;i<p.length;i++){
+    if (atEnd(p[i]) || atEnd(p[i-1])) continue;
+    for (const line of lines) for (let j=1;j<line.length;j++)
+      if (crosses(p[i-1], p[i], line[j-1], line[j])) return 'Lines can’t cross';
+    for (let j=1;j<i-1;j++)
+      if (crosses(p[i-1], p[i], p[j-1], p[j])) return 'A line can’t cross itself';
+  }
+}
+// is any move left? flood fill the free space between spots that have one life
+function canMove(){
+  if (spots.some(s => s.deg <= 1)) return true;
+  const live = spots.filter(s => s.deg === 2), G = 200, wall = new Uint8Array(G*G);
+  const cell = v => Math.max(0, Math.min(G-1, (v+5)/10*G|0));
+  lines.forEach(l => { for (let i=1;i<l.length;i++){
+    const steps = Math.ceil(dist(l[i-1], l[i])/.02) + 1;
+    for (let k=0;k<=steps;k++){
+      const x = cell(l[i-1].x + (l[i].x - l[i-1].x)*k/steps), z = cell(l[i-1].z + (l[i].z - l[i-1].z)*k/steps);
+      wall[z*G + x] = 1;
+      if (x+1 < G) wall[z*G + x+1] = 1;
+      if (z+1 < G) wall[(z+1)*G + x] = 1;
+    }
+  }});
+  const around = s => {
+    const out = [];
+    for (let dz=-5;dz<=5;dz++) for (let dx=-5;dx<=5;dx++){
+      const i = cell(s.z + dz*.05)*G + cell(s.x + dx*.05);
+      if (!wall[i] && Math.hypot(dx,dz) <= 5) out.push(i);
+    }
+    return out;
+  };
+  return live.some((a, n) => {
+    const seen = Uint8Array.from(wall), queue = around(a);
+    queue.forEach(i => seen[i] = 1);
+    while (queue.length){
+      const i = queue.pop();
+      for (const j of [i-1, i+1, i-G, i+G]){
+        if (j < 0 || j >= G*G || seen[j] || (Math.abs(j - i) === 1 && (j/G|0) !== (i/G|0))) continue;
+        seen[j] = 1; queue.push(j);
+      }
+    }
+    return live.slice(n+1).some(b => around(b).some(i => seen[i] && !wall[i]));
+  });
+}
+function win(who){ phase = 'over'; say(`${NAMES[who]} wins! 🏆`); }
+
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0,1,0), 0);
+function at(e){
+  const r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3();
+  mouse.set((e.clientX - r.left)/r.width*2 - 1, -(e.clientY - r.top)/r.height*2 + 1);
+  ray.setFromCamera(mouse, camera);
+  ray.ray.intersectPlane(plane, v);
+  return {x:Math.max(-4.9, Math.min(4.9, v.x)), z:Math.max(-4.9, Math.min(4.9, v.z))};
+}
+const spotAt = p => spots.find(s => dist(s, p) < .45);
+function clearPreview(){ if (preview){ group.remove(preview); preview.geometry.dispose(); preview = null; } }
+let drawing = null;
+renderer.domElement.addEventListener('pointerdown', e => {
+  const p = at(e);
+  if (phase === 'draw'){
+    const s = spotAt(p);
+    if (!s || s.deg > 2) return;
+    renderer.domElement.setPointerCapture(e.pointerId);
+    drawing = s; path = [{x:s.x, z:s.z}];
+  } else if (phase === 'place') place(p);
+});
+renderer.domElement.addEventListener('pointermove', e => {
+  if (!drawing) return;
+  const p = at(e);
+  if (dist(p, path[path.length-1]) < .12) return;
+  path.push(p);
+  clearPreview();
+  preview = tube(path, COLORS[turn]);
+});
+renderer.domElement.addEventListener('pointerup', () => {
+  if (!drawing) return;
+  const from = drawing, to = spotAt(path[path.length-1]);
+  drawing = null;
+  clearPreview();
+  if (!to) return say('End the line on a spot');
+  // tidy the end so the line meets the centre of the spot
+  while (path.length > 1 && dist(path[path.length-1], to) < .3) path.pop();
+  path.push({x:to.x, z:to.z});
+  const why = problem(path, from, to);
+  if (why) return say(why);
+  preview = tube(path, COLORS[turn]);
+  preview.userData = {from, to};
+  phase = 'place';
+  say('Now tap your new line to add a spot');
+});
+renderer.domElement.addEventListener('pointercancel', () => { drawing = null; clearPreview(); });
+function place(p){
+  let k = 0;
+  path.forEach((q, i) => { if (dist(p, q) < dist(p, path[k])) k = i; });
+  const q = path[k];
+  if (dist(p, q) > .5 || spots.some(s => dist(s, q) < .5)) return say('Tap on the line, away from other spots');
+  const {from, to} = preview.userData;
+  lines.push(path.slice(0, k+1), path.slice(k));
+  from.deg++; to.deg++; paint(from); paint(to);
+  addSpot(q.x, q.z, 2);
+  preview = null; phase = 'draw';
+  if (!canMove()) return win(turn);
+  turn = 1 - turn;
+  say(`${NAMES[turn]}: draw a line`);
+}
+$('give').onclick = () => {
+  if (phase === 'over') return;
+  drawing = null; clearPreview();
+  win(1 - turn);
+};
+$('again').onclick = $('count').onchange = newGame;
+new ResizeObserver(() => {
+  const w = stage.clientWidth, h = stage.clientHeight, t = Math.tan(20*Math.PI/180);
+  renderer.setSize(w, h);
+  camera.aspect = w/h;
+  const d = Math.max(5.15/(t*camera.aspect), 5.15/t)*1.04;
+  camera.position.set(0, d*.96, d*.28);
+  camera.lookAt(0, 0, .1);
+  camera.updateProjectionMatrix();
+}).observe(stage);
+newGame();
+renderer.setAnimationLoop(() => renderer.render(scene, camera));
+</script>
+<a href="../index.html" aria-label="All games" title="All games" onpointerdown="event.stopPropagation()" style="position:fixed;left:6px;top:76px;z-index:99;width:34px;height:34px;border-radius:50%;background:#000a;color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font:20px/1 system-ui,sans-serif;text-decoration:none">&#8962;</a></body>
+</html>

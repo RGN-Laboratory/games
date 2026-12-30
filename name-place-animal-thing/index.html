@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Name Place Animal Thing</title><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E">
+<meta name="claude:search" content="A Name, Place, Animal, Thing word game. Spin a tumbling letter block, type four words before the timer ends, and score against a computer opponent over five rounds. Also known as Categories or Scattergories.">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#135e63;--paper:#fffdf3;--ink:#17325c;--rule:#b8d4e8;--red:#d6453d;--gold:#ffc233;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0c3a40;--paper:#182338;--ink:#e8efff;--rule:#34486b}}
+*{box-sizing:border-box;margin:0}
+html,body{min-height:100%}
+body{background:var(--bg);color:var(--ink);font:500 16px "Baloo 2",system-ui,sans-serif;display:flex;flex-direction:column;align-items:center}
+h1{color:#fffdf3;font-size:clamp(20px,5vw,32px);padding:8px;text-align:center}
+#stage{width:100%;height:240px}
+canvas{display:block}
+#sheet{width:min(560px,100% - 20px);background:var(--paper);border-radius:6px;padding:12px 14px 16px 44px;margin-bottom:12px;position:relative}
+#sheet:before{content:"";position:absolute;left:32px;top:0;bottom:0;border-left:2px solid var(--red)}
+#top{display:flex;justify-content:space-between;gap:8px;font-weight:800}
+label{display:grid;grid-template-columns:70px 1fr;align-items:center;border-bottom:2px solid var(--rule);padding:4px 0}
+input{font:inherit;color:inherit;background:none;border:0;padding:4px;min-width:0;width:100%}
+input:focus{outline:2px solid var(--gold)}
+small{display:block;grid-column:2;min-height:0}
+button{font:800 18px "Baloo 2",system-ui,sans-serif;background:var(--gold);color:#17325c;border:0;border-bottom:4px solid #b88400;border-radius:8px;padding:8px;width:100%;margin-top:12px;cursor:pointer}
+button:disabled{opacity:.5}
+#msg{margin-top:8px;text-align:center}
+</style>
+</head>
+<body>
+<h1>Name, Place, Animal, Thing</h1>
+<div id="stage"></div>
+<main id="sheet">
+<div id="top"><span id="rnd">Round 1 of 5</span><span id="time">60 s</span><span id="score">You 0, Computer 0</span></div>
+<div id="fields"></div>
+<button id="btn">Spin the letter</button>
+<p id="msg" aria-live="polite">Spin, then write one word in each line starting with that letter.</p>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const CATS=["Name","Place","Animal","Thing"];
+const WORDS={A:"Anita,Agra,Ant,Apple",B:"Bharat,Bhopal,Bear,Bottle",C:"Charu,Cairo,Cat,Chair",D:"Deepak,Delhi,Dog,Drum",E:"Esha,Egypt,Elephant,Eraser",G:"Gauri,Goa,Goat,Glass",H:"Hari,Hampi,Horse,Hammer",J:"Jaya,Japan,Jackal,Jug",K:"Kiran,Kochi,Kangaroo,Kite",L:"Lata,London,Lion,Lamp",M:"Meena,Mumbai,Monkey,Mirror",N:"Nikhil,Nepal,Newt,Needle",P:"Priya,Paris,Parrot,Pen",R:"Ravi,Rome,Rabbit,Radio",S:"Sita,Surat,Snake,Spoon",T:"Tara,Tokyo,Tiger,Table"};
+let letter="",round=1,you=0,bot=0,left=60,timer,state="idle";
+
+$("fields").innerHTML=CATS.map((c,i)=>`<label>${c}<input id="f${i}" autocomplete="off" disabled><small id="r${i}"></small></label>`).join("");
+const inputs=CATS.map((c,i)=>$("f"+i));
+inputs.forEach((el,i)=>el.onkeydown=e=>{if(e.key==="Enter"){i<3?inputs[i+1].focus():finish()}});
+
+let spin=()=>{},show=()=>{};
+try{
+const box=$("stage"),scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.1,100);
+const ren=new THREE.WebGLRenderer({antialias:true,alpha:true});
+ren.setPixelRatio(Math.min(devicePixelRatio,2));box.appendChild(ren.domElement);
+cam.position.set(0,1.5,9);cam.lookAt(0,0,0);
+scene.add(new THREE.HemisphereLight(0xffffff,0x224455,.9));
+const sun=new THREE.DirectionalLight(0xffffff,.5);sun.position.set(3,5,4);scene.add(sun);
+const cv=document.createElement("canvas");cv.width=cv.height=256;
+const g=cv.getContext("2d"),tex=new THREE.CanvasTexture(cv);
+show=t=>{g.fillStyle="#ffc233";g.fillRect(0,0,256,256);g.strokeStyle="#fffdf3";g.lineWidth=16;g.strokeRect(16,16,224,224);g.fillStyle="#17325c";g.font="800 170px 'Baloo 2',sans-serif";g.textAlign="center";g.textBaseline="middle";g.fillText(t,128,140);tex.needsUpdate=true};
+show("?");
+const cube=new THREE.Mesh(new THREE.BoxGeometry(2,2,2),new THREE.MeshLambertMaterial({map:tex}));scene.add(cube);
+const part=(grp,geo,color,x=0,y=0,z=0)=>{const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color}));m.position.set(x,y,z);grp.add(m);return m};
+const S=r=>new THREE.SphereGeometry(r,20,14),B=(x,y,z)=>new THREE.BoxGeometry(x,y,z),C=(a,b,h)=>new THREE.CylinderGeometry(a,b,h,18);
+const toys=[0,1,2,3].map(()=>new THREE.Group());
+const[person,globe,cat,gift]=toys;
+part(person,S(.3),0xf1b98b,0,.35);part(person,C(.18,.4,.7),0xd6453d,0,-.25);
+part(globe,S(.5),0x3b8fd9);part(globe,S(.2),0x4caf50,.2,.2,.3);part(globe,S(.18),0x4caf50,-.25,-.1,.33);
+part(cat,S(.4),0xf28c28,0,-.2);part(cat,S(.28),0xf28c28,0,.3,.15);
+[-.16,.16].forEach(x=>{part(cat,C(0,.1,.22),0xf28c28,x,.6,.15);part(cat,S(.04),0x17325c,x*.6,.34,.42)});
+part(gift,B(.75,.65,.75),0x9b59b6);part(gift,B(.78,.68,.14),0xffc233);part(gift,B(.14,.68,.78),0xffc233);
+toys.forEach(t=>scene.add(t));
+const size=()=>{const w=box.clientWidth,h=box.clientHeight;ren.setSize(w,h);cam.aspect=w/h;cam.position.z=w<500?11:9;cam.updateProjectionMatrix()};
+addEventListener("resize",size);size();
+let speed=0;spin=()=>speed=.4;
+const calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
+(function loop(t=0){
+ requestAnimationFrame(loop);
+ if(speed>.005){cube.rotation.x+=speed;cube.rotation.y+=speed*1.3;speed*=.965}
+ else{cube.rotation.x*=.9;cube.rotation.y*=.9}
+ toys.forEach((o,i)=>{const a=(calm?0:t/3000)+i*Math.PI/2;o.position.set(Math.cos(a)*3.1,Math.sin(a*2)*.2,Math.sin(a)*2);o.rotation.y=calm?0:t/900});
+ ren.render(scene,cam);
+})();
+const unwind=spin;spin=()=>{cube.rotation.set(0,0,0);unwind()};
+}catch(e){$("stage").style.display="none"}
+
+function start(){
+ state="spin";$("btn").disabled=true;
+ const keys=Object.keys(WORDS).filter(k=>k!==letter);
+ letter=keys[Math.random()*keys.length|0];
+ inputs.forEach((el,i)=>{el.value="";el.disabled=true;$("r"+i).textContent=""});
+ $("msg").textContent="Spinning…";show(letter);spin();
+ setTimeout(()=>{
+  state="play";left=60;$("time").textContent="60 s";
+  inputs.forEach(el=>el.disabled=false);inputs[0].focus();
+  $("msg").textContent="Your letter is "+letter;
+  $("btn").disabled=false;$("btn").textContent="Stop and score";
+  timer=setInterval(()=>{$("time").textContent=--left+" s";if(left<=0)finish()},1000);
+ },1600);
+}
+function finish(){
+ if(state!=="play")return;
+ state="done";clearInterval(timer);
+ const botWords=WORDS[letter].split(",");
+ inputs.forEach((el,i)=>{
+  el.disabled=true;
+  const mine=el.value.trim().toLowerCase(),ok=mine.length>1&&mine[0]===letter.toLowerCase();
+  const theirs=Math.random()<.8?botWords[i]:"";
+  const same=ok&&mine===theirs.toLowerCase();
+  const a=ok?(same?5:10):0,b=theirs?(same?5:10):0;
+  you+=a;bot+=b;
+  $("r"+i).textContent=`You +${a}. Computer: ${theirs||"blank"} +${b}`;
+ });
+ $("score").textContent=`You ${you}, Computer ${bot}`;
+ if(round<5){$("btn").textContent="Next round";$("msg").textContent="Round scored."}
+ else{$("msg").textContent=you>bot?"You win the game!":you<bot?"The computer wins this game.":"It’s a tie.";$("btn").textContent="Play again"}
+}
+$("btn").onclick=()=>{
+ if(state==="play")return finish();
+ if(state==="done"){
+  if(round===5){round=1;you=bot=0;$("score").textContent="You 0, Computer 0"}else round++;
+  $("rnd").textContent=`Round ${round} of 5`;
+ }
+ start();
+};
+</script>
+<a href="../index.html" aria-label="All games" title="All games" onpointerdown="event.stopPropagation()" style="position:fixed;left:6px;top:76px;z-index:99;width:34px;height:34px;border-radius:50%;background:#000a;color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font:20px/1 system-ui,sans-serif;text-decoration:none">&#8962;</a></body>
+</html>

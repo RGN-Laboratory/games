@@ -1,0 +1,45 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pagade</title><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%E2%9C%9A%3C/text%3E%3C/svg%3E">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#14213d;color:#fff;font:700 18px system-ui,sans-serif;touch-action:none}canvas{display:block}#hud{position:fixed;top:8px;width:100%;text-align:center;pointer-events:none}</style></head><body><div id="hud"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script>
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(45,1,.1,200),ren=new THREE.WebGLRenderer({antialias:true});
+ren.setClearColor(0x14213d);document.body.appendChild(ren.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x333355,1));
+function size(){ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;const k=Math.max(1,1/cam.aspect);cam.position.set(0,20*k,15*k);cam.lookAt(0,0,0);cam.updateProjectionMatrix()}
+addEventListener("resize",size);size();
+function add(g,c,x,y,z){const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);scene.add(m);return m}
+const box=(w,h,d,c,x=0,z=0,y=.5)=>add(new THREE.BoxGeometry(w,h,d),c,x,y,z),ball=(r,c,x=0,z=0)=>add(new THREE.SphereGeometry(r,16,12),c,x,.5,z);
+box(15,.2,19,0x264653,0,0,-.2);
+const say=t=>document.getElementById("hud").textContent=t,ray=new THREE.Raycaster(),mouse=new THREE.Vector2(),keys={};
+let px=null,on=false,over=false;
+function aim(e){mouse.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);ray.setFromCamera(mouse,cam);px=ray.ray.origin.x-ray.ray.direction.x*ray.ray.origin.y/ray.ray.direction.y}
+addEventListener("pointermove",aim);
+addEventListener("pointerdown",e=>{if(over)return location.reload();aim(e);on=true;tap()});
+addEventListener("keydown",e=>{keys[e.key]=1;if(e.key===" "){if(over)location.reload();on=true;fire()}});
+addEventListener("keyup",e=>keys[e.key]=0);
+function steer(p){if(keys.ArrowLeft){p.position.x-=.25;px=null}if(keys.ArrowRight){p.position.x+=.25;px=null}if(px!==null)p.position.x=px;p.position.x=Math.max(-6,Math.min(6,p.position.x))}
+function end(t){over=true;say(t+" Tap to play again.")}
+let tap=()=>{},fire=()=>{};
+function label(t,x,z,size=1.2){const v=document.createElement("canvas");v.width=v.height=64;const g=v.getContext("2d");g.font="bold 40px sans-serif";g.textAlign="center";g.fillStyle="#fff";g.strokeStyle="#000";g.lineWidth=5;g.strokeText(t,32,46);g.fillText(t,32,46);
+const o=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(v),depthTest:false}));o.position.set(x,1.3,z);o.scale.set(size,size,1);scene.add(o);return o}
+function line(a,b,c,r=.08){const p=new THREE.Vector3(a[0],.2,a[1]),q=new THREE.Vector3(b[0],.2,b[1]),m=add(new THREE.CylinderGeometry(r,r,p.distanceTo(q),8),c,0,0,0);m.position.copy(p).add(q).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),q.sub(p).normalize())}
+function update(){}
+const S=.75,q=[];for(let v=9;v>1;v--)q.push([1,v]);q.push([1,1]);for(let u=2;u<10;u++)q.push([u,1]);q.push([9,0]);
+let seg=q.filter((c,i)=>!(c[0]===1&&c[1]===1)),track=[];for(let r=0;r<4;r++){track.push(...seg);seg=seg.map(([a,b])=>[b,-a||0])}
+const path=[[0,9],...track.slice(0,-1)];for(let v=8;v>1;v--)path.push([0,v]);path.push([0,0]);
+const safe=["0,9","9,0","0,-9","-9,0","0,0"],bonus=[12],die=()=>[1,3,4,6][Math.random()*4|0],roll=()=>die()+die();
+const cells=new Map(),mine=path,foe=path.map(([a,b])=>[-a,-b]),all=[mine,foe];
+[...mine,...foe].forEach(c=>cells.set(c+"",c));cells.forEach(([a,b],k)=>box(S*.93,.2,S*.93,safe.includes(k)?0xe9c46a:0xf1faee,a*S,b*S,0));
+const pos=[[0,0,0,0],[0,0,0,0]],end_=path.length-1,pawns=[];let n=0,busy=false,again=false;
+for(let p=0;p<2;p++)for(let i=0;i<4;i++){const m=ball(Math.min(.45,S*.4),p?0xd62828:0x1d4ed8);m.p=p;m.i=i;pawns.push(m)}
+const place=()=>pawns.forEach(m=>{const[a,b]=all[m.p][pos[m.p][m.i]];m.position.set(a*S+(m.i%2-.5)*S*.4,.6,b*S+(m.i>1?.2:-.2)*S)});
+const can=p=>[0,1,2,3].filter(i=>pos[p][i]+n<=end_&&pos[p][i]<end_);
+function move(p,i){const t=pos[p][i]+=n,k=all[p][t]+"";again=bonus.includes(n);if(!safe.includes(k))pos[1-p].forEach((v,j)=>{if(v&&all[1-p][v]+""===k){pos[1-p][j]=0;again=true}});place();n=0;
+if(pos[p].every(v=>v===end_))return end(p?"Computer wins.":"You win!");const next=again?p:1-p;if(next)setTimeout(()=>turn(1),900);else{busy=false;say("Your turn. Tap to roll.")}}
+function turn(p){if(over)return;n=roll();const m=can(p);say((p?"Computer":"You")+" rolled "+n+".");
+if(!m.length){n=0;busy=true;setTimeout(()=>{if(p){busy=false;say("Your turn. Tap to roll.")}else turn(1)},900);return}
+if(p){const score=i=>{const t=pos[1][i]+n,k=foe[t]+"";return t+(!safe.includes(k)&&pos[0].some(v=>v&&mine[v]+""===k)?100:0)};setTimeout(()=>move(1,m.sort((a,b)=>score(b)-score(a))[0]),700)}
+else if(m.length===1){busy=true;setTimeout(()=>move(0,m[0]),600)}else say("You rolled "+n+". Tap a blue pawn.")}
+tap=()=>{if(busy)return;if(!n)return turn(0);const h=ray.intersectObjects(pawns.slice(0,4))[0];if(h&&can(0).includes(h.object.i)){busy=true;move(0,h.object.i)}};
+place();say("You are blue. Tap to roll.")
+let last=0,acc=0;(function loop(t=0){requestAnimationFrame(loop);acc+=Math.min(100,t-last);last=t;while(acc>16){acc-=16;if(on&&!over)update()}ren.render(scene,cam)})();
+</script><a href="../index.html" aria-label="All games" title="All games" onpointerdown="event.stopPropagation()" style="position:fixed;left:6px;bottom:calc(6px + env(safe-area-inset-bottom,0px));z-index:99;width:34px;height:34px;border-radius:50%;background:#000a;color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font:20px/1 system-ui,sans-serif;text-decoration:none">&#8962;</a></body></html>

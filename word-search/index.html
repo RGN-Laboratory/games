@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Word Search</title><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%94%8D%3C/text%3E%3C/svg%3E">
+<meta name="claude:search" content="A Word Search puzzle. Drag across letter tiles to find hidden animal, fruit, space or sport words in any direction, against a timer.">
+<style>
+:root{--bg:#2b3fc4;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#151a4a}}
+:root[data-theme="dark"]{--bg:#151a4a}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:#fff;font-family:system-ui,sans-serif;display:flex;flex-direction:column;text-align:center;overflow:hidden;user-select:none;-webkit-user-select:none}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 16px}
+h1{margin:0;font-size:1.3rem}
+#stage{flex:1;min-height:0;position:relative;touch-action:none}
+canvas{display:block;position:absolute;inset:0;cursor:pointer}
+#list{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:center;padding:8px 12px;font-weight:700}
+#list .done{text-decoration:line-through;opacity:.5}
+#msg{font-weight:800;min-height:1.5em}
+nav{display:flex;gap:10px;justify-content:center;padding:8px 12px 14px}
+select,button{font:800 1rem system-ui,sans-serif;border:0;border-radius:10px;padding:10px 14px;background:#ffd23f;color:#1b1f4a}
+</style>
+</head>
+<body>
+<header>
+  <div id="time">0:00</div>
+  <h1>Word Search</h1>
+  <div id="found">0 / 8</div>
+</header>
+<div id="stage"></div>
+<div id="list"></div>
+<div id="msg" aria-live="polite"></div>
+<nav><select id="cat" aria-label="Theme"></select><button id="again">New puzzle</button></nav>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $ = id => document.getElementById(id), stage = $('stage');
+const THEMES = {
+  Animals:'TIGER ELEPHANT MONKEY RABBIT ZEBRA PANDA HORSE CAMEL',
+  Fruits:'MANGO BANANA PAPAYA GUAVA ORANGE CHERRY GRAPES LEMON',
+  Space:'PLANET COMET GALAXY ROCKET SATURN METEOR ORBIT NEBULA',
+  Sports:'CRICKET KABADDI TENNIS HOCKEY CHESS BOXING GOLF ROWING'
+};
+Object.keys(THEMES).forEach(k => $('cat').add(new Option(k)));
+const N = 10, DIRS = [[0,1],[1,0],[1,1],[1,-1],[0,-1],[-1,0],[-1,-1],[-1,1]];
+
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+stage.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, 1, .1, 100);
+scene.add(new THREE.AmbientLight(0xffffff, .65));
+const sun = new THREE.DirectionalLight(0xffffff, .4);
+sun.position.set(3, 8, 5);
+scene.add(sun);
+const textures = {};
+function texture(L){
+  if (textures[L]) return textures[L];
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 128);
+  g.fillStyle = '#1b1f4a'; g.font = '800 88px system-ui, sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(L, 64, 70);
+  return textures[L] = new THREE.CanvasTexture(c);
+}
+const geo = new THREE.BoxGeometry(.93, .3, .93);
+const tiles = [...Array(N*N)].map((_, i) => {
+  const t = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({roughness:.7}));
+  t.position.set(i%N - 4.5, 0, Math.floor(i/N) - 4.5);
+  t.userData.i = i;
+  scene.add(t);
+  return t;
+});
+
+let grid, words, found, solved, start, anchor = null, path = [];
+function build(list){
+  while (true){
+    const g = Array(N*N).fill('');
+    const ok = [...list].sort((a,b) => b.length - a.length).every(w => {
+      for (let t=0;t<200;t++){
+        const [dr, dc] = DIRS[Math.random()*8|0], r = Math.random()*N|0, c = Math.random()*N|0;
+        const cells = [...w].map((_, k) => [r + dr*k, c + dc*k]);
+        if (cells.every(([y,x], k) => y >= 0 && y < N && x >= 0 && x < N && (!g[y*N+x] || g[y*N+x] === w[k]))){
+          cells.forEach(([y,x], k) => g[y*N+x] = w[k]);
+          return true;
+        }
+      }
+      return false;
+    });
+    if (ok) return g.map(l => l || 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[Math.random()*26|0]);
+  }
+}
+function newGame(){
+  words = THEMES[$('cat').value].split(' ');
+  grid = build(words);
+  found = new Set(); solved = new Set(); anchor = null; path = [];
+  tiles.forEach((t, i) => { t.material.map = texture(grid[i]); t.material.needsUpdate = true; });
+  $('list').replaceChildren(...words.map(w => {
+    const s = document.createElement('span');
+    s.textContent = w; s.id = 'w' + w;
+    return s;
+  }));
+  $('found').textContent = `0 / ${words.length}`;
+  $('msg').textContent = 'Drag from the first letter to the last';
+  start = performance.now();
+}
+// straight line from the anchor to cell i, or nothing if not aligned
+function line(a, b){
+  const dr = Math.floor(b/N) - Math.floor(a/N), dc = b%N - a%N;
+  if (dr && dc && Math.abs(dr) !== Math.abs(dc)) return null;
+  const len = Math.max(Math.abs(dr), Math.abs(dc));
+  return [...Array(len+1)].map((_, k) => a + k*(Math.sign(dr)*N + Math.sign(dc)));
+}
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+function cellAt(e){
+  const r = renderer.domElement.getBoundingClientRect();
+  mouse.set((e.clientX - r.left)/r.width*2 - 1, -(e.clientY - r.top)/r.height*2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const hit = ray.intersectObjects(tiles)[0];
+  return hit ? hit.object.userData.i : null;
+}
+renderer.domElement.addEventListener('pointerdown', e => {
+  renderer.domElement.setPointerCapture(e.pointerId);
+  anchor = cellAt(e);
+  path = anchor === null ? [] : [anchor];
+});
+renderer.domElement.addEventListener('pointermove', e => {
+  if (anchor === null) return;
+  const i = cellAt(e), p = i === null ? null : line(anchor, i);
+  if (p) path = p;
+});
+renderer.domElement.addEventListener('pointerup', () => {
+  const text = path.map(i => grid[i]).join(''), back = [...text].reverse().join('');
+  const w = words.find(w => !found.has(w) && (w === text || w === back));
+  if (w){
+    found.add(w);
+    path.forEach(i => solved.add(i));
+    $('w' + w).className = 'done';
+    $('found').textContent = `${found.size} / ${words.length}`;
+    $('msg').textContent = found.size === words.length ? `All found in ${$('time').textContent}! 🎉` : `Found ${w}!`;
+  }
+  anchor = null; path = [];
+});
+renderer.domElement.addEventListener('pointercancel', () => { anchor = null; path = []; });
+$('again').onclick = $('cat').onchange = newGame;
+new ResizeObserver(() => {
+  const w = stage.clientWidth, h = stage.clientHeight, t = Math.tan(20*Math.PI/180);
+  renderer.setSize(w, h);
+  camera.aspect = w/h;
+  const d = Math.max(5.15/(t*camera.aspect), 5.15/t)*1.04;
+  camera.position.set(0, d*.96, d*.28);
+  camera.lookAt(0, 0, .1);
+  camera.updateProjectionMatrix();
+}).observe(stage);
+newGame();
+renderer.setAnimationLoop(now => {
+  if (found.size < words.length){
+    const s = Math.max(0, (now - start)/1000|0);
+    $('time').textContent = `${s/60|0}:${String(s%60).padStart(2,'0')}`;
+  }
+  tiles.forEach((t, i) => {
+    const on = path.includes(i);
+    t.material.color.set(on ? 0xffd23f : solved.has(i) ? 0x8fe0a0 : 0xffffff);
+    t.position.y += ((on ? .35 : 0) - t.position.y)*.25;
+  });
+  renderer.render(scene, camera);
+});
+</script>
+<a href="../index.html" aria-label="All games" title="All games" onpointerdown="event.stopPropagation()" style="position:fixed;left:6px;top:76px;z-index:99;width:34px;height:34px;border-radius:50%;background:#000a;color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font:20px/1 system-ui,sans-serif;text-decoration:none">&#8962;</a></body>
+</html>

@@ -1,0 +1,41 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pac-Man</title><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%9F%A1%3C/text%3E%3C/svg%3E">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#14213d;color:#fff;font:700 18px system-ui,sans-serif;touch-action:none}canvas{display:block}#hud{position:fixed;top:8px;width:100%;text-align:center;pointer-events:none}</style></head><body><div id="hud"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script>
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(45,1,.1,200),ren=new THREE.WebGLRenderer({antialias:true});
+ren.setClearColor(0x14213d);document.body.appendChild(ren.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x333355,1));
+function size(){ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;const k=Math.max(1,1/cam.aspect);cam.position.set(0,20*k,15*k);cam.lookAt(0,0,0);cam.updateProjectionMatrix()}
+addEventListener("resize",size);size();
+function add(g,c,x,y,z){const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);scene.add(m);return m}
+const box=(w,h,d,c,x=0,z=0,y=.5)=>add(new THREE.BoxGeometry(w,h,d),c,x,y,z),ball=(r,c,x=0,z=0)=>add(new THREE.SphereGeometry(r,16,12),c,x,.5,z);
+box(15,.2,19,0x264653,0,0,-.2);
+const say=t=>document.getElementById("hud").textContent=t,ray=new THREE.Raycaster(),mouse=new THREE.Vector2(),keys={};
+let px=null,on=false,over=false;
+function aim(e){mouse.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);ray.setFromCamera(mouse,cam);px=ray.ray.origin.x-ray.ray.direction.x*ray.ray.origin.y/ray.ray.direction.y}
+addEventListener("pointermove",aim);
+addEventListener("pointerdown",e=>{if(over)return location.reload();aim(e);on=true;tap()});
+addEventListener("keydown",e=>{keys[e.key]=1;if(e.key===" "){if(over)location.reload();on=true;fire()}});
+addEventListener("keyup",e=>keys[e.key]=0);
+function steer(p){if(keys.ArrowLeft){p.position.x-=.25;px=null}if(keys.ArrowRight){p.position.x+=.25;px=null}if(px!==null)p.position.x=px;p.position.x=Math.max(-6,Math.min(6,p.position.x))}
+function end(t){over=true;say(t+" Tap to play again.")}
+let tap=()=>{},fire=()=>{};
+const wall=(x,z)=>x<1||x>13||z<1||z>17||(x%2===0&&z%4!==0);
+const at=(o,x,z)=>o.position.set(x-7,.5,z-9),dots=new Map(),D=[[1,0],[-1,0],[0,1],[0,-1]];
+for(let x=0;x<15;x++)for(let z=0;z<19;z++){if(wall(x,z))box(.9,.8,.9,0x3a56d4,x-7,z-9);else{const big=(x===1||x===13)&&(z===2||z===16);dots.set(x+","+z,ball(big?.35:.13,0xffe8a3,x-7,z-9))}}
+const mk=(c,x,z)=>{const o=ball(.45,c);at(o,x,z);return{o,x,z,d:[0,0]}};
+const pac=mk(0xffdd00,7,16),ghosts=[mk(0xef476f,1,4),mk(0xff8fab,13,4),mk(0x06d6a0,7,8)],col=ghosts.map(g=>g.o.material.color.getHex());
+let want=[0,0],t=0,score=0,power=0;const can=(a,d)=>!wall(a.x+d[0],a.z+d[1]);
+addEventListener("keydown",e=>{const d={ArrowRight:D[0],ArrowLeft:D[1],ArrowDown:D[2],ArrowUp:D[3]}[e.key];if(d){want=d;on=true}});
+tap=()=>{const k=-ray.ray.origin.y/ray.ray.direction.y,dx=ray.ray.origin.x+ray.ray.direction.x*k-pac.o.position.x,dz=ray.ray.origin.z+ray.ray.direction.z*k-pac.o.position.z;want=Math.abs(dx)>Math.abs(dz)?D[dx>0?0:1]:D[dz>0?2:3]};
+say("Tap the side you want to go, or use arrows.");
+function step(a,d){a.d=d;a.x+=d[0];a.z+=d[1]}
+function update(){t++;if(power)power--;
+if(t%12===0){if(can(pac,want))step(pac,want);else if(can(pac,pac.d))step(pac,pac.d);
+const k=pac.x+","+pac.z,m=dots.get(k);if(m){if(m.geometry.parameters.radius>.3)power=420;scene.remove(m);dots.delete(k);score+=10}}
+if(t%16===0)ghosts.forEach(g=>{let o=D.filter(d=>can(g,d)&&!(d[0]===-g.d[0]&&d[1]===-g.d[1]));if(!o.length)o=D.filter(d=>can(g,d));
+const far=d=>(Math.abs(g.x+d[0]-pac.x)+Math.abs(g.z+d[1]-pac.z))*(power?-1:1);o.sort((a,b)=>far(a)-far(b));step(g,Math.random()<.7?o[0]:o[Math.random()*o.length|0])});
+[pac,...ghosts].forEach(a=>{a.o.position.x+=(a.x-7-a.o.position.x)*.2;a.o.position.z+=(a.z-9-a.o.position.z)*.2});
+ghosts.forEach((g,i)=>{g.o.material.color.set(power?0x2233aa:col[i]);if(g.o.position.distanceTo(pac.o.position)<.7){if(power){g.x=7;g.z=8;at(g.o,7,8);score+=200}else end("Caught! Score "+score+".")}});
+if(!over)say("Score "+score);if(!dots.size)end("You win!")}
+let last=0,acc=0;(function loop(t=0){requestAnimationFrame(loop);acc+=Math.min(100,t-last);last=t;while(acc>16){acc-=16;if(on&&!over)update()}ren.render(scene,cam)})();
+</script><a href="../index.html" aria-label="All games" title="All games" onpointerdown="event.stopPropagation()" style="position:fixed;left:6px;bottom:calc(6px + env(safe-area-inset-bottom,0px));z-index:99;width:34px;height:34px;border-radius:50%;background:#000a;color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font:20px/1 system-ui,sans-serif;text-decoration:none">&#8962;</a></body></html>

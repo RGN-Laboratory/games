@@ -1,0 +1,38 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Minesweeper</title><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%92%A3%3C/text%3E%3C/svg%3E">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#14213d;color:#fff;font:700 18px system-ui,sans-serif;touch-action:none}canvas{display:block}#hud{position:fixed;top:8px;width:100%;text-align:center;pointer-events:none}</style></head><body><div id="hud"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script>
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(45,1,.1,200),ren=new THREE.WebGLRenderer({antialias:true});
+ren.setClearColor(0x14213d);document.body.appendChild(ren.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x333355,1));
+function size(){ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;const k=Math.max(1,1/cam.aspect);cam.position.set(0,20*k,15*k);cam.lookAt(0,0,0);cam.updateProjectionMatrix()}
+addEventListener("resize",size);size();
+function add(g,c,x,y,z){const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);scene.add(m);return m}
+const box=(w,h,d,c,x=0,z=0,y=.5)=>add(new THREE.BoxGeometry(w,h,d),c,x,y,z),ball=(r,c,x=0,z=0)=>add(new THREE.SphereGeometry(r,16,12),c,x,.5,z);
+box(15,.2,19,0x264653,0,0,-.2);
+const say=t=>document.getElementById("hud").textContent=t,ray=new THREE.Raycaster(),mouse=new THREE.Vector2(),keys={};
+let px=null,on=false,over=false;
+function aim(e){mouse.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);ray.setFromCamera(mouse,cam);px=ray.ray.origin.x-ray.ray.direction.x*ray.ray.origin.y/ray.ray.direction.y}
+addEventListener("pointermove",aim);
+addEventListener("pointerdown",e=>{if(over)return location.reload();aim(e);on=true;tap()});
+addEventListener("keydown",e=>{keys[e.key]=1;if(e.key===" "){if(over)location.reload();on=true;fire()}});
+addEventListener("keyup",e=>keys[e.key]=0);
+function steer(p){if(keys.ArrowLeft){p.position.x-=.25;px=null}if(keys.ArrowRight){p.position.x+=.25;px=null}if(px!==null)p.position.x=px;p.position.x=Math.max(-6,Math.min(6,p.position.x))}
+function end(t){over=true;say(t+" Tap to play again.")}
+let tap=()=>{},fire=()=>{};
+const C=[];let flag=false,laid=false,open=0;
+for(let r=0;r<9;r++)for(let c=0;c<9;c++){const m=box(1.4,.6,1.4,0x8ecae6,(c-4)*1.55,(r-4)*1.55);m.i=C.length;C.push({m,r,c})}
+const near=k=>C.filter(o=>o!==k&&Math.abs(o.r-k.r)<2&&Math.abs(o.c-k.c)<2);
+function mark(k,t,col){if(k.s){scene.remove(k.s);k.s=null}if(!t)return;const v=document.createElement("canvas");v.width=v.height=64;const g=v.getContext("2d");g.font="bold 50px sans-serif";g.textAlign="center";g.fillStyle=col;g.fillText(t,32,50);
+k.s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(v),depthTest:false}));k.s.position.set(k.m.position.x,1.2,k.m.position.z);k.s.scale.set(1.3,1.3,1);scene.add(k.s)}
+function reveal(k){if(k.open||k.flag)return;k.open=1;open++;mark(k);k.m.material.color.set(0xf1faee);k.m.position.y=.2;
+const n=near(k).filter(o=>o.mine).length;if(n)mark(k,n,["#1d4ed8","#15803d","#b91c1c","#6d28d9"][Math.min(n,4)-1]);else near(k).forEach(reveal)}
+const btn=document.createElement("button");btn.textContent="Flag mode: off";btn.style.cssText="position:fixed;bottom:12px;left:30%;width:40%;padding:12px;font:inherit";document.body.appendChild(btn);
+const toggle=()=>{flag=!flag;btn.textContent="Flag mode: "+(flag?"on":"off")};btn.onpointerdown=e=>{e.stopPropagation();toggle()};addEventListener("keydown",e=>{if(e.key==="f")toggle()});
+say("Find all safe tiles. 10 mines. F toggles flags.");
+tap=()=>{const h=ray.intersectObjects(C.map(k=>k.m))[0];if(!h)return;const k=C[h.object.i];if(k.open)return;
+if(flag){k.flag=!k.flag;mark(k,k.flag?"⚑":"","#b91c1c");return}if(k.flag)return;
+if(!laid){laid=true;const safe=[k,...near(k)];let n=10;while(n){const o=C[Math.random()*81|0];if(!o.mine&&!safe.includes(o)){o.mine=1;n--}}}
+if(k.mine){C.filter(o=>o.mine).forEach(o=>mark(o,"💣","#000"));return end("Boom!")}reveal(k);if(open===71)end("You win!")};
+function update(){}
+let last=0,acc=0;(function loop(t=0){requestAnimationFrame(loop);acc+=Math.min(100,t-last);last=t;while(acc>16){acc-=16;if(on&&!over)update()}ren.render(scene,cam)})();
+</script><a href="../index.html" aria-label="All games" title="All games" onpointerdown="event.stopPropagation()" style="position:fixed;left:6px;bottom:calc(6px + env(safe-area-inset-bottom,0px));z-index:99;width:34px;height:34px;border-radius:50%;background:#000a;color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font:20px/1 system-ui,sans-serif;text-decoration:none">&#8962;</a></body></html>

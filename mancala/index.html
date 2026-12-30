@@ -1,0 +1,53 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mancala</title><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%AB%98%3C/text%3E%3C/svg%3E">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#14213d;color:#fff;font:700 18px system-ui,sans-serif;touch-action:none}canvas{display:block}#hud{position:fixed;top:8px;width:100%;text-align:center;pointer-events:none}</style></head><body><div id="hud"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script>
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(45,1,.1,200),ren=new THREE.WebGLRenderer({antialias:true});
+ren.setClearColor(0x14213d);document.body.appendChild(ren.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x333355,1));
+function size(){ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;const k=Math.max(1,1/cam.aspect);cam.position.set(0,20*k,15*k);cam.lookAt(0,0,0);cam.updateProjectionMatrix()}
+addEventListener("resize",size);size();
+function add(g,c,x,y,z){const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);scene.add(m);return m}
+const box=(w,h,d,c,x=0,z=0,y=.5)=>add(new THREE.BoxGeometry(w,h,d),c,x,y,z),ball=(r,c,x=0,z=0)=>add(new THREE.SphereGeometry(r,16,12),c,x,.5,z);
+
+const say=t=>document.getElementById("hud").textContent=t,ray=new THREE.Raycaster(),mouse=new THREE.Vector2(),keys={};
+let px=null,on=false,over=false;
+function aim(e){mouse.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);ray.setFromCamera(mouse,cam);px=ray.ray.origin.x-ray.ray.direction.x*ray.ray.origin.y/ray.ray.direction.y}
+addEventListener("pointermove",aim);
+addEventListener("pointerdown",e=>{if(over)return location.reload();aim(e);on=true;tap()});
+addEventListener("keydown",e=>{keys[e.key]=1;if(e.key===" "){if(over)location.reload();on=true;fire()}});
+addEventListener("keyup",e=>keys[e.key]=0);
+function steer(p){if(keys.ArrowLeft){p.position.x-=.25;px=null}if(keys.ArrowRight){p.position.x+=.25;px=null}if(px!==null)p.position.x=px;p.position.x=Math.max(-6,Math.min(6,p.position.x))}
+function end(t){over=true;say(t+" Tap to play again.")}
+let tap=()=>{},fire=()=>{};
+function label(t,x,z,size=1.2){const v=document.createElement("canvas");v.width=v.height=64;const g=v.getContext("2d");g.font="bold 40px sans-serif";g.textAlign="center";g.fillStyle="#fff";g.strokeStyle="#000";g.lineWidth=5;g.strokeText(t,32,46);g.fillText(t,32,46);
+const o=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(v),depthTest:false}));o.position.set(x,1.3,z);o.scale.set(size,size,1);scene.add(o);return o}
+function line(a,b,c,r=.08){const p=new THREE.Vector3(a[0],.2,a[1]),q=new THREE.Vector3(b[0],.2,b[1]),m=add(new THREE.CylinderGeometry(r,r,p.distanceTo(q),8),c,0,0,0);m.position.copy(p).add(q).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),q.sub(p).normalize())}
+function update(){}
+const start=()=>[4,4,4,4,4,4,0,4,4,4,4,4,4,0];
+const moves=(b,p)=>[0,1,2,3,4,5].map(i=>i+p*7).filter(i=>b[i]);
+function play(b,i,p){const n=b.slice(),mine=6+p*7,theirs=13-p*7;let k=n[i];n[i]=0;
+while(k){i=(i+1)%14;if(i===theirs)continue;n[i]++;k--}
+if(i!==mine&&i>=p*7&&i<p*7+6&&n[i]===1&&n[12-i]){n[mine]+=n[12-i]+1;n[i]=n[12-i]=0}
+let next=i===mine?p:1-p;
+if(!moves(n,0).length||!moves(n,1).length){for(const s of[0,1])moves(n,s).forEach(j=>{n[6+s*7]+=n[j];n[j]=0});next=-1}
+return{b:n,next}}
+function search(b,p,d,a,z){if(p<0||!d)return b[13]-b[6];
+let v=p?-1e9:1e9;for(const i of moves(b,p)){const m=play(b,i,p),s=search(m.b,m.next,d-1,a,z);if(p){v=Math.max(v,s);a=Math.max(a,v)}else{v=Math.min(v,s);z=Math.min(z,v)}if(a>=z)break}return v}
+function best(b){let top=-1e9,pick;for(const i of moves(b,1)){const m=play(b,i,1),s=search(m.b,m.next,7,-1e9,1e9);if(s>top){top=s;pick=i}}return pick}
+const pos=i=>i===6?[6.7,0]:i===13?[-6.7,0]:i<6?[(i-2.5)*1.9,2]:[(9.5-i)*1.9,-2],hit=[];
+box(15.4,.6,8,0x8a5a2b,0,0,-.1);
+for(let i=0;i<14;i++){const[x,z]=pos(i),m=add(new THREE.CylinderGeometry(.85,.85,.1,28),0x4a2c12,x,.24,z);m.i=i;if(i%7===6)m.scale.z=3;hit.push(m)}
+let B=start(),busy=false,shown=[];
+function draw(msg){shown.forEach(o=>scene.remove(o));shown=[];B.forEach((n,i)=>{const[x,z]=pos(i),tall=i%7===6;for(let k=0;k<n;k++){const a=k*2.4,r=.17*Math.sqrt(k%18),m=ball(.17,[0x4cc9f0,0xffd166,0xef476f,0x06d6a0][k%4],x+Math.cos(a)*r,z+Math.sin(a)*r*(tall?3:1));m.position.y=.45+Math.floor(k/18)*.3;shown.push(m)}
+shown.push(label(n,x,z+(tall?3:i<6?1.5:-1.5),1.4))});
+tiles_();say("You "+B[6]+"   Computer "+B[13]+". "+msg)}
+function tiles_(){hit.forEach(m=>m.material.color.set(!busy&&m.i<6&&B[m.i]?0x7a5230:0x4a2c12))}
+function act(i,p){const m=play(B,i,p);B=m.b;
+if(m.next<0){busy=true;const t=B[6]>B[13]?"You win!":B[6]<B[13]?"Computer wins.":"A draw.";draw(t);return end(t+" "+B[6]+" to "+B[13]+".")}
+busy=m.next===1;draw(m.next===p?(p?"Computer goes again.":"You go again!"):p?"Your turn.":"Computer is thinking...");if(busy)setTimeout(()=>act(best(B),1),1100)}
+tap=()=>{if(busy)return;const h=ray.intersectObjects(hit)[0];if(h&&h.object.i<6&&B[h.object.i])act(h.object.i,0)};
+function front(){const k=Math.max(1,1/cam.aspect);cam.position.set(0,17*k,10*k);cam.lookAt(0,0,.3)}front();addEventListener("resize",front);
+draw("Tap a pit in the near row.");
+
+let last=0,acc=0;(function loop(t=0){requestAnimationFrame(loop);acc+=Math.min(100,t-last);last=t;while(acc>16){acc-=16;if(on&&!over)update()}ren.render(scene,cam)})();
+</script><a href="../index.html" aria-label="All games" title="All games" onpointerdown="event.stopPropagation()" style="position:fixed;left:6px;bottom:calc(6px + env(safe-area-inset-bottom,0px));z-index:99;width:34px;height:34px;border-radius:50%;background:#000a;color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font:20px/1 system-ui,sans-serif;text-decoration:none">&#8962;</a></body></html>

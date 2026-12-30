@@ -3,7 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>RGN Learn | Learning and Education</title>
+    <title>RGN Learn | Free Games and Learning</title>
+    <meta name="description" content="Free browser games: board, traditional Indian, arcade, puzzle, card and party games, with how to play for each." />
     <meta name="theme-color" content="#080808" />
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     <link rel="icon" type="image/png" href="/logo.png" />
@@ -244,6 +245,22 @@
           scroll-behavior: auto;
         }
       }
+      #games { max-width: 1160px; }
+      .tools { display: grid; gap: 14px; justify-items: center; margin: 22px 0 28px; }
+      #q { width: min(420px, 100%); padding: 12px 20px; border-radius: 40px; border: 2px solid #fff; background: #000; color: #fff; font: inherit; }
+      .filters { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+      .filters button { padding: 6px 16px; border-radius: 40px; border: 2px solid #fff; background: #000; color: #fff; font: inherit; cursor: pointer; }
+      .filters button[aria-pressed="true"] { background: #fff; color: #000; }
+      .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 20px; align-items: start; }
+      .tile { background: #000; border: 2px solid #fff; border-radius: 4px 22px 4px 4px; padding: 20px; text-align: center; }
+      .tile[hidden] { display: none; }
+      .open { display: block; }
+      .ico { display: grid; place-items: center; width: 76px; height: 76px; margin: 0 auto 12px; border-radius: 22px; background: #fff; font-size: 2.5rem; color: #000; }
+      details { margin: 12px 0; text-align: left; }
+      summary { cursor: pointer; text-align: center; text-decoration: underline; }
+      details p { margin-top: 8px; }
+      .play { display: inline-block; padding: 8px 22px; border: 2px solid #fff; border-radius: 40px; }
+      .play:hover { background: #fff; color: #000; }
     </style>
       <link rel="canonical" href="https://games.rgnlabs.in/" />
       <meta name="robots" content="index, follow" />
@@ -252,7 +269,7 @@
     <nav>
       <a class="brand" href="#top"><img src="logo.png" alt="" />RGN Learn</a>
       <div class="links">
-        <a href="#subjects">Subjects</a><a href="#path">Path</a
+        <a href="#games">Games</a><a href="#subjects">Subjects</a><a href="#path">Path</a
         ><a href="#library">Library</a
         ><a href="https://rgnlabs.in">RGN Laboratory</a>
       </div>
@@ -261,9 +278,396 @@
       <img id="logo" src="logo.png" alt="RGN Laboratory emblem" />
       <h1>RGN Learn</h1>
       <p>General education and structured learning resources.</p>
-      <a class="btn" href="#play">Start learning</a
+      <a class="btn" href="#games">Play games</a> <a class="btn" href="#play">Start learning</a
       ><canvas id="wave" aria-hidden="true"></canvas>
     </header>
+<section id="games">
+<h2>Games</h2>
+<p class="center">63 free games to play in your browser.</p>
+<div class="tools"><input id="q" type="search" placeholder="Search games" aria-label="Search games">
+<div class="filters"><button type="button" data-f="" aria-pressed="true">All</button><button type="button" data-f="Board" aria-pressed="false">Board</button><button type="button" data-f="Traditional" aria-pressed="false">Traditional</button><button type="button" data-f="Sports" aria-pressed="false">Sports</button><button type="button" data-f="Arcade" aria-pressed="false">Arcade</button><button type="button" data-f="Puzzle" aria-pressed="false">Puzzle</button><button type="button" data-f="Cards &amp; Tiles" aria-pressed="false">Cards &amp; Tiles</button><button type="button" data-f="Party" aria-pressed="false">Party</button></div></div>
+<div class="tiles">
+<article class="tile" data-c="Board">
+<a class="open" href="chess/index.html"><span class="ico" aria-hidden="true">♟️</span><h3>Chess</h3></a>
+<p>Classic chess against the computer.</p>
+<details><summary>How to play</summary><p>You play white. Tap a piece, then a highlighted square. Checkmate the black king.</p></details>
+<a class="play" href="chess/index.html" aria-label="Play Chess">Play ▶</a>
+</article>
+<article class="tile" data-c="Board">
+<a class="open" href="checkers/index.html"><span class="ico" aria-hidden="true">🔴</span><h3>Checkers</h3></a>
+<p>Jump and capture your way across the board.</p>
+<details><summary>How to play</summary><p>You play red. Tap a piece, then a blue square. If a jump is available you must take it. Capture or block all enemy pieces.</p></details>
+<a class="play" href="checkers/index.html" aria-label="Play Checkers">Play ▶</a>
+</article>
+<article class="tile" data-c="Board">
+<a class="open" href="reversi/index.html"><span class="ico" aria-hidden="true">⚫</span><h3>Reversi</h3></a>
+<p>Flip discs to own the board.</p>
+<details><summary>How to play</summary><p>Tap a bright square so that enemy discs are trapped between yours and flip. Finish with the most discs.</p></details>
+<a class="play" href="reversi/index.html" aria-label="Play Reversi">Play ▶</a>
+</article>
+<article class="tile" data-c="Board">
+<a class="open" href="go/index.html"><span class="ico" aria-hidden="true">⚪</span><h3>Go 9x9</h3></a>
+<p>The ancient territory game on a small board.</p>
+<details><summary>How to play</summary><p>Tap a point to place a stone. Surround stones to capture them and claim territory. Use Pass when you have no good move.</p></details>
+<a class="play" href="go/index.html" aria-label="Play Go 9x9">Play ▶</a>
+</article>
+<article class="tile" data-c="Board">
+<a class="open" href="backgammon/index.html"><span class="ico" aria-hidden="true">🎲</span><h3>Backgammon</h3></a>
+<p>Race your checkers home with the dice.</p>
+<details><summary>How to play</summary><p>You play white. Tap a checker, then a green spot, using your dice. Bear off all your checkers before the computer does.</p></details>
+<a class="play" href="backgammon/index.html" aria-label="Play Backgammon">Play ▶</a>
+</article>
+<article class="tile" data-c="Board">
+<a class="open" href="nine-mens-morris/index.html"><span class="ico" aria-hidden="true">🔷</span><h3>Nine Men’s Morris</h3></a>
+<p>Build mills and strip your rival of pieces.</p>
+<details><summary>How to play</summary><p>Place your white pieces, then move them. Three in a line is a mill and lets you remove a black piece.</p></details>
+<a class="play" href="nine-mens-morris/index.html" aria-label="Play Nine Men’s Morris">Play ▶</a>
+</article>
+<article class="tile" data-c="Board">
+<a class="open" href="chinese-checkers/index.html"><span class="ico" aria-hidden="true">✳️</span><h3>Chinese Checkers</h3></a>
+<p>Hop your marbles to the far corner.</p>
+<details><summary>How to play</summary><p>Tap a blue marble, then a green hole. Step or jump to get your marbles into the red corner first.</p></details>
+<a class="play" href="chinese-checkers/index.html" aria-label="Play Chinese Checkers">Play ▶</a>
+</article>
+<article class="tile" data-c="Board">
+<a class="open" href="connect-four/index.html"><span class="ico" aria-hidden="true">🟡</span><h3>Four in a Row</h3></a>
+<p>Line up four discs before your rival.</p>
+<details><summary>How to play</summary><p>Tap a column to drop a disc. Connect four across, down or diagonally. Play the computer or a friend.</p></details>
+<a class="play" href="connect-four/index.html" aria-label="Play Four in a Row">Play ▶</a>
+</article>
+<article class="tile" data-c="Board">
+<a class="open" href="tic-tac-toe/index.html"><span class="ico" aria-hidden="true">❌</span><h3>Tic Tac Toe</h3></a>
+<p>Three in a row, with easy or unbeatable computer.</p>
+<details><summary>How to play</summary><p>Tap a square or press keys 1 to 9. Get three in a row. Two players can also share the screen.</p></details>
+<a class="play" href="tic-tac-toe/index.html" aria-label="Play Tic Tac Toe">Play ▶</a>
+</article>
+<article class="tile" data-c="Board">
+<a class="open" href="sos/index.html"><span class="ico" aria-hidden="true">🆘</span><h3>SOS</h3></a>
+<p>Spell SOS on the grid to score.</p>
+<details><summary>How to play</summary><p>Choose S or O, then tap a tile. Each SOS you complete scores a point. Most points wins.</p></details>
+<a class="play" href="sos/index.html" aria-label="Play SOS">Play ▶</a>
+</article>
+<article class="tile" data-c="Board">
+<a class="open" href="dots-and-boxes/index.html"><span class="ico" aria-hidden="true">🔲</span><h3>Dots and Boxes</h3></a>
+<p>Draw lines and claim the most boxes.</p>
+<details><summary>How to play</summary><p>Tap between two dots to draw a line. Completing a box scores it. Pick a grid size and play the computer or a friend.</p></details>
+<a class="play" href="dots-and-boxes/index.html" aria-label="Play Dots and Boxes">Play ▶</a>
+</article>
+<article class="tile" data-c="Board">
+<a class="open" href="sprouts/index.html"><span class="ico" aria-hidden="true">🌱</span><h3>Sprouts</h3></a>
+<p>A pencil-and-paper game of connecting spots.</p>
+<details><summary>How to play</summary><p>Drag a line from spot to spot, then tap the line to add a new spot. Lines cannot cross and a spot takes three lines. Last move wins.</p></details>
+<a class="play" href="sprouts/index.html" aria-label="Play Sprouts">Play ▶</a>
+</article>
+<article class="tile" data-c="Board">
+<a class="open" href="battleship/index.html"><span class="ico" aria-hidden="true">🚢</span><h3>Battleship</h3></a>
+<p>Find and sink the hidden enemy fleet.</p>
+<details><summary>How to play</summary><p>Shuffle your fleet if you like, then tap squares on the enemy grid to fire. Sink every ship first.</p></details>
+<a class="play" href="battleship/index.html" aria-label="Play Battleship">Play ▶</a>
+</article>
+<article class="tile" data-c="Traditional">
+<a class="open" href="aadu-puli-aattam/index.html"><span class="ico" aria-hidden="true">🐯</span><h3>Aadu Puli Aattam</h3></a>
+<p>The South Indian game of goats and tigers.</p>
+<details><summary>How to play</summary><p>You are the goats. Place them, then move to neighbouring points to trap the tigers. If the tigers eat 6 goats you lose.</p></details>
+<a class="play" href="aadu-puli-aattam/index.html" aria-label="Play Aadu Puli Aattam">Play ▶</a>
+</article>
+<article class="tile" data-c="Traditional">
+<a class="open" href="pallanguzhi/index.html"><span class="ico" aria-hidden="true">🐚</span><h3>Pallanguzhi</h3></a>
+<p>Traditional Tamil seed-sowing game.</p>
+<details><summary>How to play</summary><p>Tap a pit in your near row to sow its seeds around the board. Collect more seeds than the computer.</p></details>
+<a class="play" href="pallanguzhi/index.html" aria-label="Play Pallanguzhi">Play ▶</a>
+</article>
+<article class="tile" data-c="Traditional">
+<a class="open" href="mancala/index.html"><span class="ico" aria-hidden="true">🫘</span><h3>Mancala</h3></a>
+<p>Sow stones and fill your store.</p>
+<details><summary>How to play</summary><p>Tap a pit in your near row. Stones are dropped one by one. Finish in your store to move again. Most stones wins.</p></details>
+<a class="play" href="mancala/index.html" aria-label="Play Mancala">Play ▶</a>
+</article>
+<article class="tile" data-c="Traditional">
+<a class="open" href="chowka-bara/index.html"><span class="ico" aria-hidden="true">🏵️</span><h3>Chowka Bara</h3></a>
+<p>A cowrie-style race game.</p>
+<details><summary>How to play</summary><p>You are blue. Tap to roll, then tap a blue pawn to move it. Bring all your pawns home first.</p></details>
+<a class="play" href="chowka-bara/index.html" aria-label="Play Chowka Bara">Play ▶</a>
+</article>
+<article class="tile" data-c="Traditional">
+<a class="open" href="pagade/index.html"><span class="ico" aria-hidden="true">✚</span><h3>Pagade</h3></a>
+<p>The old cross-board dice race.</p>
+<details><summary>How to play</summary><p>You are blue. Tap to roll, then tap a blue pawn. Gold squares are safe. Get all four pawns to the centre.</p></details>
+<a class="play" href="pagade/index.html" aria-label="Play Pagade">Play ▶</a>
+</article>
+<article class="tile" data-c="Traditional">
+<a class="open" href="paramapadham/index.html"><span class="ico" aria-hidden="true">🐍</span><h3>Paramapadham</h3></a>
+<p>The traditional ladder and snake board.</p>
+<details><summary>How to play</summary><p>Tap to roll. A 6 rolls again. Ladders lift you up, snakes pull you down. Reach the top first.</p></details>
+<a class="play" href="paramapadham/index.html" aria-label="Play Paramapadham">Play ▶</a>
+</article>
+<article class="tile" data-c="Traditional">
+<a class="open" href="snakes-and-ladders/index.html"><span class="ico" aria-hidden="true">🪜</span><h3>Snakes and Ladders</h3></a>
+<p>The family favourite dice race.</p>
+<details><summary>How to play</summary><p>Choose the number of players, then tap to roll. Climb ladders, avoid snakes and reach the last square first.</p></details>
+<a class="play" href="snakes-and-ladders/index.html" aria-label="Play Snakes and Ladders">Play ▶</a>
+</article>
+<article class="tile" data-c="Traditional">
+<a class="open" href="ludo/index.html"><span class="ico" aria-hidden="true">🎯</span><h3>Ludo</h3></a>
+<p>Race your four pawns home.</p>
+<details><summary>How to play</summary><p>You are red. Tap to roll; a 6 brings a pawn out. Tap a red pawn to move it. Get all pawns home first.</p></details>
+<a class="play" href="ludo/index.html" aria-label="Play Ludo">Play ▶</a>
+</article>
+<article class="tile" data-c="Traditional">
+<a class="open" href="carrom/index.html"><span class="ico" aria-hidden="true">⭕</span><h3>Carrom</h3></a>
+<p>Strike and pocket your coins.</p>
+<details><summary>How to play</summary><p>Tap your baseline to place the striker, then tap where to shoot. Clear your coins before the computer.</p></details>
+<a class="play" href="carrom/index.html" aria-label="Play Carrom">Play ▶</a>
+</article>
+<article class="tile" data-c="Traditional">
+<a class="open" href="kanche/index.html"><span class="ico" aria-hidden="true">🔮</span><h3>Kanche Marbles</h3></a>
+<p>Knock marbles out of the ring.</p>
+<details><summary>How to play</summary><p>Tap to aim and shoot your marble. Clear the ring before your shots run out.</p></details>
+<a class="play" href="kanche/index.html" aria-label="Play Kanche Marbles">Play ▶</a>
+</article>
+<article class="tile" data-c="Traditional">
+<a class="open" href="gilli-danda/index.html"><span class="ico" aria-hidden="true">🏏</span><h3>Gilli Danda</h3></a>
+<p>Flip the gilli and strike it far.</p>
+<details><summary>How to play</summary><p>Tap to flip the gilli, then tap again at its highest point to hit it. You get 5 turns; add up the distance.</p></details>
+<a class="play" href="gilli-danda/index.html" aria-label="Play Gilli Danda">Play ▶</a>
+</article>
+<article class="tile" data-c="Traditional">
+<a class="open" href="lagori/index.html"><span class="ico" aria-hidden="true">🪨</span><h3>Seven Stones (Lagori)</h3></a>
+<p>Knock down the stack and rebuild it.</p>
+<details><summary>How to play</summary><p>Tap to throw when the yellow marker lines up with the stones. Then tap stones from biggest to smallest to rebuild.</p></details>
+<a class="play" href="lagori/index.html" aria-label="Play Seven Stones (Lagori)">Play ▶</a>
+</article>
+<article class="tile" data-c="Sports">
+<a class="open" href="kabaddi/index.html"><span class="ico" aria-hidden="true">🤼</span><h3>Kabaddi</h3></a>
+<p>Raid, tag and get back safely.</p>
+<details><summary>How to play</summary><p>Tap where to run. Touch red players and cross back over the line before your breath runs out. 5 raids.</p></details>
+<a class="play" href="kabaddi/index.html" aria-label="Play Kabaddi">Play ▶</a>
+</article>
+<article class="tile" data-c="Sports">
+<a class="open" href="kho-kho/index.html"><span class="ico" aria-hidden="true">🏃</span><h3>Kho Kho</h3></a>
+<p>Chase down the red runner.</p>
+<details><summary>How to play</summary><p>Tap to chase. Tap a sitting blue player nearby to give Kho and switch sides. Catch the runner before time ends.</p></details>
+<a class="play" href="kho-kho/index.html" aria-label="Play Kho Kho">Play ▶</a>
+</article>
+<article class="tile" data-c="Sports">
+<a class="open" href="finger-cricket/index.html"><span class="ico" aria-hidden="true">🖐️</span><h3>Finger Cricket</h3></a>
+<p>Hand cricket against the computer.</p>
+<details><summary>How to play</summary><p>Choose bat or bowl. Throw 1 to 10 (keys 1 to 9, 0 for 10). Matching numbers means out. One wicket each.</p></details>
+<a class="play" href="finger-cricket/index.html" aria-label="Play Finger Cricket">Play ▶</a>
+</article>
+<article class="tile" data-c="Sports">
+<a class="open" href="finger-football/index.html"><span class="ico" aria-hidden="true">⚽</span><h3>Finger Football</h3></a>
+<p>A penalty shootout with flicks.</p>
+<details><summary>How to play</summary><p>Aim, hold for power and release to shoot. When the computer shoots, move your keeper. 5 flicks each.</p></details>
+<a class="play" href="finger-football/index.html" aria-label="Play Finger Football">Play ▶</a>
+</article>
+<article class="tile" data-c="Sports">
+<a class="open" href="paper-football/index.html"><span class="ico" aria-hidden="true">🏈</span><h3>Paper Football</h3></a>
+<p>Flick the paper triangle for a touchdown.</p>
+<details><summary>How to play</summary><p>Drag back and release to flick. Hang it over the far edge for a touchdown, then kick the extra point. First to 21.</p></details>
+<a class="play" href="paper-football/index.html" aria-label="Play Paper Football">Play ▶</a>
+</article>
+<article class="tile" data-c="Arcade">
+<a class="open" href="2048/index.html"><span class="ico" aria-hidden="true">🔢</span><h3>2048</h3></a>
+<p>Merge tiles to reach 2048.</p>
+<details><summary>How to play</summary><p>Swipe or use the arrow keys. Equal tiles merge. The game ends when no move is left.</p></details>
+<a class="play" href="2048/index.html" aria-label="Play 2048">Play ▶</a>
+</article>
+<article class="tile" data-c="Arcade">
+<a class="open" href="snake/index.html"><span class="ico" aria-hidden="true">🐍</span><h3>Snake</h3></a>
+<p>Eat apples and keep growing.</p>
+<details><summary>How to play</summary><p>Press Start, then steer with arrows, buttons or swipes. Do not hit yourself or the walls.</p></details>
+<a class="play" href="snake/index.html" aria-label="Play Snake">Play ▶</a>
+</article>
+<article class="tile" data-c="Arcade">
+<a class="open" href="tetris/index.html"><span class="ico" aria-hidden="true">🧱</span><h3>Tetris</h3></a>
+<p>Stack falling blocks and clear lines.</p>
+<details><summary>How to play</summary><p>Tap left or right to move, the middle to turn and the bottom to drop. Arrow keys and Space also work.</p></details>
+<a class="play" href="tetris/index.html" aria-label="Play Tetris">Play ▶</a>
+</article>
+<article class="tile" data-c="Arcade">
+<a class="open" href="pac-man/index.html"><span class="ico" aria-hidden="true">🟡</span><h3>Pac-Man</h3></a>
+<p>Eat the dots and dodge the ghosts.</p>
+<details><summary>How to play</summary><p>Tap the side you want to go, or use arrow keys. Big dots let you chase the ghosts. Eat every dot to win.</p></details>
+<a class="play" href="pac-man/index.html" aria-label="Play Pac-Man">Play ▶</a>
+</article>
+<article class="tile" data-c="Arcade">
+<a class="open" href="frogger/index.html"><span class="ico" aria-hidden="true">🐸</span><h3>Frogger</h3></a>
+<p>Hop across the busy road.</p>
+<details><summary>How to play</summary><p>Tap ahead or sideways, or use arrow keys. Avoid the cars. You have 3 lives.</p></details>
+<a class="play" href="frogger/index.html" aria-label="Play Frogger">Play ▶</a>
+</article>
+<article class="tile" data-c="Arcade">
+<a class="open" href="doodle-jump/index.html"><span class="ico" aria-hidden="true">🦘</span><h3>Doodle Jump</h3></a>
+<p>Bounce ever higher on platforms.</p>
+<details><summary>How to play</summary><p>Tap to start. Move the pointer or use arrows to land on platforms. Do not fall.</p></details>
+<a class="play" href="doodle-jump/index.html" aria-label="Play Doodle Jump">Play ▶</a>
+</article>
+<article class="tile" data-c="Arcade">
+<a class="open" href="flappy-bird/index.html"><span class="ico" aria-hidden="true">🐦</span><h3>Flappy Bird</h3></a>
+<p>Flap through the gaps.</p>
+<details><summary>How to play</summary><p>Tap or press Space to flap. Fly through the gaps without hitting anything.</p></details>
+<a class="play" href="flappy-bird/index.html" aria-label="Play Flappy Bird">Play ▶</a>
+</article>
+<article class="tile" data-c="Arcade">
+<a class="open" href="asteroids/index.html"><span class="ico" aria-hidden="true">☄️</span><h3>Asteroids</h3></a>
+<p>Blast space rocks before they hit you.</p>
+<details><summary>How to play</summary><p>Tap to aim and fire. Arrow keys move the ship. Avoid being hit.</p></details>
+<a class="play" href="asteroids/index.html" aria-label="Play Asteroids">Play ▶</a>
+</article>
+<article class="tile" data-c="Arcade">
+<a class="open" href="brick-breaker/index.html"><span class="ico" aria-hidden="true">🏓</span><h3>Brick Breaker</h3></a>
+<p>Clear the wall with a bouncing ball.</p>
+<details><summary>How to play</summary><p>Tap to start, then move your paddle. Keep the ball in play and break every brick. 3 lives.</p></details>
+<a class="play" href="brick-breaker/index.html" aria-label="Play Brick Breaker">Play ▶</a>
+</article>
+<article class="tile" data-c="Arcade">
+<a class="open" href="breakout/index.html"><span class="ico" aria-hidden="true">💥</span><h3>Breakout Power-ups</h3></a>
+<p>Brick breaking with falling bonuses.</p>
+<details><summary>How to play</summary><p>Move the paddle to bounce the ball. Catch drops: green widens the paddle and pink adds balls.</p></details>
+<a class="play" href="breakout/index.html" aria-label="Play Breakout Power-ups">Play ▶</a>
+</article>
+<article class="tile" data-c="Arcade">
+<a class="open" href="pong/index.html"><span class="ico" aria-hidden="true">🏸</span><h3>Pong</h3></a>
+<p>Table rally against the computer.</p>
+<details><summary>How to play</summary><p>Tap to start and move the pointer or use left and right arrows. First to 7 wins.</p></details>
+<a class="play" href="pong/index.html" aria-label="Play Pong">Play ▶</a>
+</article>
+<article class="tile" data-c="Arcade">
+<a class="open" href="whack-a-mole/index.html"><span class="ico" aria-hidden="true">🔨</span><h3>Whack-a-Mole</h3></a>
+<p>Hit the moles before they hide.</p>
+<details><summary>How to play</summary><p>Tap to start, then tap moles as they pop up. You have 30 seconds.</p></details>
+<a class="play" href="whack-a-mole/index.html" aria-label="Play Whack-a-Mole">Play ▶</a>
+</article>
+<article class="tile" data-c="Arcade">
+<a class="open" href="tower-building/index.html"><span class="ico" aria-hidden="true">🏗️</span><h3>Tower Building</h3></a>
+<p>Stack blocks into a tall tower.</p>
+<details><summary>How to play</summary><p>Tap to drop the moving block. Line it up with the one below; overhang is lost.</p></details>
+<a class="play" href="tower-building/index.html" aria-label="Play Tower Building">Play ▶</a>
+</article>
+<article class="tile" data-c="Arcade">
+<a class="open" href="cup-stacking/index.html"><span class="ico" aria-hidden="true">🥤</span><h3>Cup Stacking</h3></a>
+<p>Build a six-cup pyramid at speed.</p>
+<details><summary>How to play</summary><p>Tap the faded cup to place the next cup. Build all six as fast as you can.</p></details>
+<a class="play" href="cup-stacking/index.html" aria-label="Play Cup Stacking">Play ▶</a>
+</article>
+<article class="tile" data-c="Arcade">
+<a class="open" href="rock-balancing/index.html"><span class="ico" aria-hidden="true">⚖️</span><h3>Rock Balancing</h3></a>
+<p>Pile rocks without toppling them.</p>
+<details><summary>How to play</summary><p>Tap to drop each rock and keep the pile balanced.</p></details>
+<a class="play" href="rock-balancing/index.html" aria-label="Play Rock Balancing">Play ▶</a>
+</article>
+<article class="tile" data-c="Arcade">
+<a class="open" href="quick-draw/index.html"><span class="ico" aria-hidden="true">🤠</span><h3>Quick Draw</h3></a>
+<p>A western reflex duel.</p>
+<details><summary>How to play</summary><p>Tap to begin. Wait, then tap the moment you see DRAW. First to 3 wins.</p></details>
+<a class="play" href="quick-draw/index.html" aria-label="Play Quick Draw">Play ▶</a>
+</article>
+<article class="tile" data-c="Arcade">
+<a class="open" href="reaction-time/index.html"><span class="ico" aria-hidden="true">⚡</span><h3>Reaction Time</h3></a>
+<p>Test how fast you respond.</p>
+<details><summary>How to play</summary><p>Tap to start, then tap the tile that turns green. Do not tap too early.</p></details>
+<a class="play" href="reaction-time/index.html" aria-label="Play Reaction Time">Play ▶</a>
+</article>
+<article class="tile" data-c="Puzzle">
+<a class="open" href="sudoku/index.html"><span class="ico" aria-hidden="true">9️⃣</span><h3>Sudoku</h3></a>
+<p>Number puzzles in three levels.</p>
+<details><summary>How to play</summary><p>Tap a tile, then a number. Each row, column and box must hold 1 to 9 once. Clashes show in red.</p></details>
+<a class="play" href="sudoku/index.html" aria-label="Play Sudoku">Play ▶</a>
+</article>
+<article class="tile" data-c="Puzzle">
+<a class="open" href="crossword/index.html"><span class="ico" aria-hidden="true">📝</span><h3>Crossword Puzzle</h3></a>
+<p>Fill the grid from the clues.</p>
+<details><summary>How to play</summary><p>Tap a square and type the answer for each clue, using your keyboard or the on-screen letters.</p></details>
+<a class="play" href="crossword/index.html" aria-label="Play Crossword Puzzle">Play ▶</a>
+</article>
+<article class="tile" data-c="Puzzle">
+<a class="open" href="word-search/index.html"><span class="ico" aria-hidden="true">🔍</span><h3>Word Search</h3></a>
+<p>Find the hidden words.</p>
+<details><summary>How to play</summary><p>Drag across letters to mark a word. Find all 8 as quickly as you can.</p></details>
+<a class="play" href="word-search/index.html" aria-label="Play Word Search">Play ▶</a>
+</article>
+<article class="tile" data-c="Puzzle">
+<a class="open" href="hangman/index.html"><span class="ico" aria-hidden="true">🔤</span><h3>Hangman</h3></a>
+<p>Guess the word letter by letter.</p>
+<details><summary>How to play</summary><p>Type or tap letters. Solve the word before you run out of guesses.</p></details>
+<a class="play" href="hangman/index.html" aria-label="Play Hangman">Play ▶</a>
+</article>
+<article class="tile" data-c="Puzzle">
+<a class="open" href="minesweeper/index.html"><span class="ico" aria-hidden="true">💣</span><h3>Minesweeper</h3></a>
+<p>Clear the field without hitting a mine.</p>
+<details><summary>How to play</summary><p>Tap tiles to open them; numbers count nearby mines. Press F for flag mode. There are 10 mines.</p></details>
+<a class="play" href="minesweeper/index.html" aria-label="Play Minesweeper">Play ▶</a>
+</article>
+<article class="tile" data-c="Puzzle">
+<a class="open" href="maze/index.html"><span class="ico" aria-hidden="true">🌀</span><h3>Maze</h3></a>
+<p>Escape mazes level by level.</p>
+<details><summary>How to play</summary><p>Use arrows, the on-screen buttons or swipes to reach the green square.</p></details>
+<a class="play" href="maze/index.html" aria-label="Play Maze">Play ▶</a>
+</article>
+<article class="tile" data-c="Puzzle">
+<a class="open" href="simon/index.html"><span class="ico" aria-hidden="true">🚦</span><h3>Simon Memory Lights</h3></a>
+<p>Remember and repeat the light pattern.</p>
+<details><summary>How to play</summary><p>Tap to start, watch the lights, then tap them in the same order. Each round adds one.</p></details>
+<a class="play" href="simon/index.html" aria-label="Play Simon Memory Lights">Play ▶</a>
+</article>
+<article class="tile" data-c="Cards &amp; Tiles">
+<a class="open" href="solitaire/index.html"><span class="ico" aria-hidden="true">🃏</span><h3>Klondike Solitaire</h3></a>
+<p>The classic patience card game.</p>
+<details><summary>How to play</summary><p>Tap a card, then where to move it. Tap twice to send it to a foundation. Build each suit from Ace to King.</p></details>
+<a class="play" href="solitaire/index.html" aria-label="Play Klondike Solitaire">Play ▶</a>
+</article>
+<article class="tile" data-c="Cards &amp; Tiles">
+<a class="open" href="mahjong/index.html"><span class="ico" aria-hidden="true">🀄</span><h3>Mahjong Solitaire</h3></a>
+<p>Match tile pairs and clear the board.</p>
+<details><summary>How to play</summary><p>Tap two free tiles with the same face. Use Shuffle if you get stuck.</p></details>
+<a class="play" href="mahjong/index.html" aria-label="Play Mahjong Solitaire">Play ▶</a>
+</article>
+<article class="tile" data-c="Cards &amp; Tiles">
+<a class="open" href="dominoes/index.html"><span class="ico" aria-hidden="true">🔳</span><h3>Dominoes</h3></a>
+<p>Match the ends and empty your hand.</p>
+<details><summary>How to play</summary><p>Tap a tile, then Play left or Play right. Draw or pass if nothing fits.</p></details>
+<a class="play" href="dominoes/index.html" aria-label="Play Dominoes">Play ▶</a>
+</article>
+<article class="tile" data-c="Cards &amp; Tiles">
+<a class="open" href="dominoes-table/index.html"><span class="ico" aria-hidden="true">🎴</span><h3>Dominoes Table</h3></a>
+<p>Dominoes laid out on an open table.</p>
+<details><summary>How to play</summary><p>Tap a matching tile and choose an end. Tap to draw or pass if you have no match.</p></details>
+<a class="play" href="dominoes-table/index.html" aria-label="Play Dominoes Table">Play ▶</a>
+</article>
+<article class="tile" data-c="Party">
+<a class="open" href="rock-paper-scissors/index.html"><span class="ico" aria-hidden="true">✂️</span><h3>Rock Paper Scissors</h3></a>
+<p>The quick hand duel.</p>
+<details><summary>How to play</summary><p>Pick rock, paper or scissors. First to 5 wins.</p></details>
+<a class="play" href="rock-paper-scissors/index.html" aria-label="Play Rock Paper Scissors">Play ▶</a>
+</article>
+<article class="tile" data-c="Party">
+<a class="open" href="odds-and-evens/index.html"><span class="ico" aria-hidden="true">✌️</span><h3>Odds and Evens</h3></a>
+<p>Call it, then throw your fingers.</p>
+<details><summary>How to play</summary><p>Call odd or even, then throw 1 to 5. Win the call to score. First to 5.</p></details>
+<a class="play" href="odds-and-evens/index.html" aria-label="Play Odds and Evens">Play ▶</a>
+</article>
+<article class="tile" data-c="Party">
+<a class="open" href="hand-slap/index.html"><span class="ico" aria-hidden="true">👋</span><h3>Hand Slap</h3></a>
+<p>Slap fast or pull away faster.</p>
+<details><summary>How to play</summary><p>Tap the button or press Space to slap, or to pull away when defending. Do not flinch too often. First to 5.</p></details>
+<a class="play" href="hand-slap/index.html" aria-label="Play Hand Slap">Play ▶</a>
+</article>
+<article class="tile" data-c="Party">
+<a class="open" href="hand-clapping/index.html"><span class="ico" aria-hidden="true">👏</span><h3>Hand Clapping</h3></a>
+<p>Copy your partner’s clapping pattern.</p>
+<details><summary>How to play</summary><p>Press Start, watch, then repeat with A (left), Space (clap), W (both) and D (right) or the buttons.</p></details>
+<a class="play" href="hand-clapping/index.html" aria-label="Play Hand Clapping">Play ▶</a>
+</article>
+<article class="tile" data-c="Party">
+<a class="open" href="name-place-animal-thing/index.html"><span class="ico" aria-hidden="true">🌍</span><h3>Name Place Animal Thing</h3></a>
+<p>The school word game, against the clock.</p>
+<details><summary>How to play</summary><p>Spin a letter, then write one word per line starting with it within 60 seconds. 5 rounds.</p></details>
+<a class="play" href="name-place-animal-thing/index.html" aria-label="Play Name Place Animal Thing">Play ▶</a>
+</article>
+</div>
+<p id="none" class="center" hidden>No games match your search.</p>
+</section>
     <section id="play" class="center">
       <h2>Binary Quest</h2>
       <p>Switch bits on to make <strong id="goal">42</strong>.</p>
@@ -405,6 +809,25 @@
       addEventListener("resize", () => {
         if (still) draw(0);
       });
+    </script>
+    <script>
+      const q = document.querySelector("#q"), tiles = [...document.querySelectorAll(".tile")], fs = [...document.querySelectorAll(".filters button")];
+      let cat = "";
+      function filter() {
+        const t = q.value.trim().toLowerCase();
+        let n = 0;
+        tiles.forEach((el) => {
+          el.hidden = !((!cat || el.dataset.c === cat) && el.textContent.toLowerCase().includes(t));
+          if (!el.hidden) n++;
+        });
+        document.querySelector("#none").hidden = n > 0;
+      }
+      q.addEventListener("input", filter);
+      fs.forEach((b) => (b.onclick = () => {
+        cat = b.dataset.f;
+        fs.forEach((x) => x.setAttribute("aria-pressed", x === b));
+        filter();
+      }));
     </script>
   </body>
 </html>

@@ -1,0 +1,49 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Snakes and Ladders</title><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%AA%9C%3C/text%3E%3C/svg%3E">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#14213d;color:#fff;font:700 18px system-ui,sans-serif;touch-action:none}canvas{display:block}#hud{position:fixed;top:8px;width:100%;text-align:center;pointer-events:none}</style></head><body><div id="hud"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script>
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(45,1,.1,200),ren=new THREE.WebGLRenderer({antialias:true});
+ren.setClearColor(0x14213d);document.body.appendChild(ren.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x333355,1));
+function size(){ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;const k=Math.max(1,1/cam.aspect);cam.position.set(0,20*k,15*k);cam.lookAt(0,0,0);cam.updateProjectionMatrix()}
+addEventListener("resize",size);size();
+function add(g,c,x,y,z){const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);scene.add(m);return m}
+const box=(w,h,d,c,x=0,z=0,y=.5)=>add(new THREE.BoxGeometry(w,h,d),c,x,y,z),ball=(r,c,x=0,z=0)=>add(new THREE.SphereGeometry(r,16,12),c,x,.5,z);
+box(15,.2,17,0x264653,0,.8,-.2);
+const say=t=>document.getElementById("hud").textContent=t,ray=new THREE.Raycaster(),mouse=new THREE.Vector2(),keys={};
+let px=null,on=false,over=false;
+function aim(e){mouse.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);ray.setFromCamera(mouse,cam);px=ray.ray.origin.x-ray.ray.direction.x*ray.ray.origin.y/ray.ray.direction.y}
+addEventListener("pointermove",aim);
+addEventListener("pointerdown",e=>{if(over)return location.reload();aim(e);on=true;tap()});
+addEventListener("keydown",e=>{keys[e.key]=1;if(e.key===" "){if(over)location.reload();on=true;fire()}});
+addEventListener("keyup",e=>keys[e.key]=0);
+function steer(p){if(keys.ArrowLeft){p.position.x-=.25;px=null}if(keys.ArrowRight){p.position.x+=.25;px=null}if(px!==null)p.position.x=px;p.position.x=Math.max(-6,Math.min(6,p.position.x))}
+function end(t){over=true;say(t+" Tap to play again.")}
+let tap=()=>{},fire=()=>{};
+function label(t,x,z,size=1.2){const v=document.createElement("canvas");v.width=v.height=64;const g=v.getContext("2d");g.font="bold 40px sans-serif";g.textAlign="center";g.fillStyle="#fff";g.strokeStyle="#000";g.lineWidth=5;g.strokeText(t,32,46);g.fillText(t,32,46);
+const o=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(v),depthTest:false}));o.position.set(x,1.3,z);o.scale.set(size,size,1);scene.add(o);return o}
+function line(a,b,c,r=.08){const p=new THREE.Vector3(a[0],.2,a[1]),q=new THREE.Vector3(b[0],.2,b[1]),m=add(new THREE.CylinderGeometry(r,r,p.distanceTo(q),8),c,0,0,0);m.position.copy(p).add(q).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),q.sub(p).normalize())}
+function update(){}
+const at=n=>{const i=n-1,r=Math.floor(i/10),c=r%2?9-i%10:i%10;return[(c-4.5)*1.4,(4.5-r)*1.4]};
+for(let n=1;n<=100;n++){const[x,z]=at(n);box(1.36,.2,1.36,[0xffe8a3,0x8ecae6,0xffb4a2,0xb7e4c7][n%4],x,z,0);label(n,x-.3,z-.3,.75).position.y=.3}
+const ladders={2:38,7:14,8:31,15:26,21:42,28:84,36:44,51:67,71:91,78:98},snakes={16:6,46:25,49:11,62:19,64:60,74:53,89:68,92:88,95:75,99:80},jump={...ladders,...snakes};
+const V=(p,y)=>new THREE.Vector3(p[0],y,p[1]);
+for(const a in ladders){const p=at(+a),q=at(ladders[a]),d=Math.hypot(q[0]-p[0],q[1]-p[1]),o=[-(q[1]-p[1])/d*.28,(q[0]-p[0])/d*.28];
+const side=s=>[[p[0]+o[0]*s,p[1]+o[1]*s],[q[0]+o[0]*s,q[1]+o[1]*s]];const[l,r]=[side(1),side(-1)];line(...l,0x8a5a2b,.08);line(...r,0x8a5a2b,.08);
+for(let t=.1;t<1;t+=.5/d){const m=e=>[e[0][0]+(e[1][0]-e[0][0])*t,e[0][1]+(e[1][1]-e[0][1])*t];line(m(l),m(r),0xc68642,.06)}}
+Object.keys(snakes).forEach((a,k)=>{const p=V(at(+a),.45),q=V(at(snakes[a]),.3),s=new THREE.Vector3(-(q.z-p.z),0,q.x-p.x).normalize().multiplyScalar(.6),col=[0x2a9d46,0xd62828,0x7b2cbf,0xf77f00][k%4];
+const curve=new THREE.CatmullRomCurve3([p,p.clone().lerp(q,.33).add(s),p.clone().lerp(q,.66).sub(s),q]);add(new THREE.TubeGeometry(curve,40,.17,10),col,0,0,0);
+add(new THREE.SphereGeometry(.32,14,10),col,p.x,p.y,p.z);[-.14,.14].forEach(e=>add(new THREE.SphereGeometry(.08,8,6),0x111111,p.x+e,p.y+.28,p.z-.1))});
+const COL=[0xd62828,0x1d4ed8,0xf4c20d,0x111111],NAME=["Red","Blue","Yellow","Black"];
+let pc=[],p=[],cur=0,busy=true;
+const spot=(i,n)=>{const[x,z]=n?at(n):[-7.2+i*.8,7.6];return[x+(n?(i%2-.5)*.5:0),z+(n?(i>1?.4:.1):0)]};
+const panel=document.createElement("div");panel.style.cssText="position:fixed;bottom:16px;width:100%;display:flex;gap:8px;justify-content:center";document.body.appendChild(panel);
+[2,3,4].forEach(k=>{const b=document.createElement("button");b.textContent=k+" players";b.style.cssText="font:inherit;padding:10px 14px";b.onpointerdown=e=>{e.stopPropagation();panel.remove();for(let i=0;i<k;i++){const[x,z]=spot(i,0);pc.push(ball(.32,COL[i],x,z));p.push(0)}busy=false;say("Red, tap to roll.")};panel.appendChild(b)});
+function walk(i,path,done){if(!path.length)return done();const[x,z]=spot(i,path.shift());pc[i].position.set(x,1,z);setTimeout(()=>{pc[i].position.y=.6;walk(i,path,done)},150)}
+tap=()=>{if(busy)return;busy=true;const i=cur,d=1+Math.random()*6|0,to=p[i]+d>100?p[i]:p[i]+d,steps=[];for(let n=p[i]+1;n<=to;n++)steps.push(n);say(NAME[i]+" rolled "+d+".");
+walk(i,steps,()=>{const end_=jump[to]||to;const finish=()=>{p[i]=end_;if(end_===100)return end(NAME[i]+" wins!");if(d!==6)cur=(i+1)%p.length;busy=false;say(NAME[i]+" rolled "+d+(end_>to?", up a ladder!":end_<to?", bitten by a snake!":".")+" "+NAME[cur]+", tap to roll.")};
+end_===to?finish():setTimeout(()=>walk(i,[end_],finish),400)})};
+function front(){const k=Math.max(1,.95/cam.aspect);cam.position.set(0,19*k,12*k);cam.lookAt(0,0,.3)}front();addEventListener("resize",front);
+say("Choose the number of players.");
+
+let last=0,acc=0;(function loop(t=0){requestAnimationFrame(loop);acc+=Math.min(100,t-last);last=t;while(acc>16){acc-=16;if(on&&!over)update()}ren.render(scene,cam)})();
+</script><a href="../index.html" aria-label="All games" title="All games" onpointerdown="event.stopPropagation()" style="position:fixed;left:6px;bottom:calc(6px + env(safe-area-inset-bottom,0px));z-index:99;width:34px;height:34px;border-radius:50%;background:#000a;color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font:20px/1 system-ui,sans-serif;text-decoration:none">&#8962;</a></body></html>

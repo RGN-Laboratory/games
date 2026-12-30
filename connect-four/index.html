@@ -1,0 +1,24 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Four in a Row</title><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%9F%A1%3C/text%3E%3C/svg%3E">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#14213d;font:16px system-ui,sans-serif;color:#fff}canvas{display:block;touch-action:manipulation}#bar{position:fixed;top:0;left:0;right:0;padding:10px;text-align:center;text-shadow:0 1px 3px #000}button{font:inherit;margin:4px;padding:6px 14px;border:0;border-radius:6px;cursor:pointer}</style></head><body><div id="bar"><div id="msg"></div><button onclick="reset()">New game</button><button id="m" onclick="cpu=!cpu;this.textContent=cpu?`vs computer`:`2 players`;reset()">vs computer</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script>
+const S=new THREE.Scene,C=new THREE.PerspectiveCamera(40,1,.1,200),R=new THREE.WebGLRenderer({antialias:true,alpha:true});document.body.appendChild(R.domElement);
+S.add(new THREE.AmbientLight(0xffffff,.6));const L=new THREE.DirectionalLight(0xffffff,.6);L.position.set(-5,10,12);S.add(L);
+function fit(d,y){const a=innerWidth/innerHeight;C.aspect=a;const k=d*Math.max(1,.95/a);C.position.set(0,-k*y,k);C.lookAt(0,0,0);C.updateProjectionMatrix();R.setSize(innerWidth,innerHeight);R.setPixelRatio(devicePixelRatio)}
+function mesh(g,c,x,y,z){const m=new THREE.Mesh(g,c.isMaterial||Array.isArray(c)?c:new THREE.MeshPhongMaterial({color:c}));m.position.set(x,y,z);S.add(m);return m}
+const box=(w,h,d)=>new THREE.BoxGeometry(w,h,d),say=t=>document.getElementById('msg').textContent=t,ray=new THREE.Raycaster;
+function onPick(list,f){R.domElement.addEventListener('pointerdown',e=>{ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},C);const h=ray.intersectObjects(list())[0];if(h)f(h.object)})}
+(function loop(){requestAnimationFrame(loop);R.render(S,C)})();
+let cpu=true,g,turn,over,discs=[],holes=[];const COL=[0,0xe63946,0xffd60a],N=['','Red','Yellow'];
+for(let x=0;x<7;x++)for(let y=0;y<6;y++){mesh(new THREE.TorusGeometry(.46,.09,8,32),0x2b59c3,x-3,y-2.5,.15);const h=mesh(new THREE.CircleGeometry(.5,32),0x0a1128,x-3,y-2.5,-.2);h.col=x;holes.push(h)}
+mesh(box(7.4,6.4,.2),0x1d3f8f,0,0,-.4);
+function reset(){discs.forEach(d=>S.remove(d));discs=[];g=[...Array(7)].map(()=>[]);turn=1;over=false;say('Red to move. Tap a column.')}
+function wins(x,y,p){return[[1,0],[0,1],[1,1],[1,-1]].some(([a,b])=>{let n=1;for(const s of[1,-1])for(let i=1;g[x+a*i*s]&&g[x+a*i*s][y+b*i*s]===p;i++)n++;return n>3})}
+function drop(x){const y=g[x].length;if(over||y>5)return;g[x][y]=turn;const d=mesh(new THREE.CylinderGeometry(.43,.43,.25,32),COL[turn],x-3,4.5,0);d.rotation.x=Math.PI/2;discs.push(d);
+(function f(){d.position.y=Math.max(y-2.5,d.position.y-.35);if(d.position.y>y-2.5)requestAnimationFrame(f)})();
+if(wins(x,y,turn)){over=true;return say(N[turn]+' wins!')}if(g.every(c=>c.length>5)){over=true;return say('Draw.')}
+turn=3-turn;say(N[turn]+' to move');if(cpu&&turn===2){const game=g;setTimeout(()=>{if(game===g&&turn===2)drop(ai())},500)}}
+function ai(){const ok=[3,2,4,1,5,0,6].filter(x=>g[x].length<6);for(const p of[2,1])for(const x of ok)if(wins(x,g[x].length,p))return x;
+const safe=ok.filter(x=>g[x].length>4||!wins(x,g[x].length+1,1));const a=safe.length?safe:ok;return a[Math.random()<.7?0:Math.random()*a.length|0]}
+onPick(()=>holes,h=>{if(!(cpu&&turn===2))drop(h.col)});
+onresize=()=>fit(14,0);onresize();reset();
+</script><a href="../index.html" aria-label="All games" title="All games" onpointerdown="event.stopPropagation()" style="position:fixed;left:6px;bottom:calc(6px + env(safe-area-inset-bottom,0px));z-index:99;width:34px;height:34px;border-radius:50%;background:#000a;color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font:20px/1 system-ui,sans-serif;text-decoration:none">&#8962;</a></body></html>

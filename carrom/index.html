@@ -1,0 +1,67 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Carrom</title><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%E2%AD%95%3C/text%3E%3C/svg%3E">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#14213d;color:#fff;font:700 18px system-ui,sans-serif;touch-action:none}canvas{display:block}#hud{position:fixed;top:8px;width:100%;text-align:center;pointer-events:none}</style></head><body><div id="hud"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script>
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(45,1,.1,200),ren=new THREE.WebGLRenderer({antialias:true});
+ren.setClearColor(0x14213d);document.body.appendChild(ren.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x333355,1));
+function size(){ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;const k=Math.max(1,1/cam.aspect);cam.position.set(0,20*k,15*k);cam.lookAt(0,0,0);cam.updateProjectionMatrix()}
+addEventListener("resize",size);size();
+function add(g,c,x,y,z){const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);scene.add(m);return m}
+const box=(w,h,d,c,x=0,z=0,y=.5)=>add(new THREE.BoxGeometry(w,h,d),c,x,y,z),ball=(r,c,x=0,z=0)=>add(new THREE.SphereGeometry(r,16,12),c,x,.5,z);
+
+const say=t=>document.getElementById("hud").textContent=t,ray=new THREE.Raycaster(),mouse=new THREE.Vector2(),keys={};
+let px=null,on=false,over=false;
+function aim(e){mouse.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);ray.setFromCamera(mouse,cam);px=ray.ray.origin.x-ray.ray.direction.x*ray.ray.origin.y/ray.ray.direction.y}
+addEventListener("pointermove",aim);
+addEventListener("pointerdown",e=>{if(over)return location.reload();aim(e);on=true;tap()});
+addEventListener("keydown",e=>{keys[e.key]=1;if(e.key===" "){if(over)location.reload();on=true;fire()}});
+addEventListener("keyup",e=>keys[e.key]=0);
+function steer(p){if(keys.ArrowLeft){p.position.x-=.25;px=null}if(keys.ArrowRight){p.position.x+=.25;px=null}if(px!==null)p.position.x=px;p.position.x=Math.max(-6,Math.min(6,p.position.x))}
+function end(t){over=true;say(t+" Tap to play again.")}
+let tap=()=>{},fire=()=>{};
+function label(t,x,z,size=1.2){const v=document.createElement("canvas");v.width=v.height=64;const g=v.getContext("2d");g.font="bold 40px sans-serif";g.textAlign="center";g.fillStyle="#fff";g.strokeStyle="#000";g.lineWidth=5;g.strokeText(t,32,46);g.fillText(t,32,46);
+const o=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(v),depthTest:false}));o.position.set(x,1.3,z);o.scale.set(size,size,1);scene.add(o);return o}
+function line(a,b,c,r=.08){const p=new THREE.Vector3(a[0],.2,a[1]),q=new THREE.Vector3(b[0],.2,b[1]),m=add(new THREE.CylinderGeometry(r,r,p.distanceTo(q),8),c,0,0,0);m.position.copy(p).add(q).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),q.sub(p).normalize())}
+function update(){}
+const pt=()=>{const k=-(ray.ray.origin.y-.5)/ray.ray.direction.y;return[ray.ray.origin.x+ray.ray.direction.x*k,ray.ray.origin.z+ray.ray.direction.z*k]};
+const go=(m,x,z,s)=>{const dx=x-m.position.x,dz=z-m.position.z,d=Math.hypot(dx,dz);if(d>.05){const v=Math.min(s,d);m.position.x+=dx/d*v;m.position.z+=dz/d*v}};
+const dist=(a,b)=>Math.hypot(a.position.x-b.position.x,a.position.z-b.position.z);
+const E=6.7,HOLES=[[-6.4,-6.4],[6.4,-6.4],[-6.4,6.4],[6.4,6.4]],NAME=["You","Computer"];
+box(14.8,.3,14.8,0x6b3f1d,0,0,-.1);box(13.4,.3,13.4,0xf1d9a7,0,0,0);
+HOLES.forEach(([x,z])=>add(new THREE.CylinderGeometry(.65,.65,.05,24),0x111111,x,.18,z));
+line([-4,5],[4,5],0x9b2226,.05);line([-4,-5],[4,-5],0x9b2226,.05);
+let coins=[];const mk=(t,x,z,r,col)=>{const c={t,r,vx:0,vz:0,m:add(new THREE.CylinderGeometry(r,r,.3,24),col,x,.32,z)};coins.push(c);return c};
+const COIN=[0xfff3d6,0x222222];
+mk("q",0,0,.36,0xd62828);for(let i=0;i<6;i++){const a=i*Math.PI/3;mk(i%2,Math.cos(a)*.75,Math.sin(a)*.75,.36,COIN[i%2])}
+for(let i=0;i<12;i++){const a=i*Math.PI/6,d=i%2?1.3:1.5,t=i%4<2?0:1;mk(t,Math.cos(a)*d,Math.sin(a)*d,.36,COIN[t])}
+const st=mk("s",0,5,.5,0x4cc9f0);
+let turn=0,moving=false,fell=[],pending=-1,got=[0,0],queen=-1;
+const left=p=>coins.filter(c=>c.t===p).length;
+const info=m=>say("You "+got[0]+"   Computer "+got[1]+". "+m);
+function back(t){const c=mk(t,0,0,.36,t==="q"?0xd62828:COIN[t]);while(coins.some(o=>o!==c&&o!==st&&Math.hypot(o.m.position.x-c.m.position.x,o.m.position.z-c.m.position.z)<.73)){c.m.position.x=Math.random()*3-1.5;c.m.position.z=Math.random()*3-1.5}}
+function reset(){st.vx=st.vz=0;st.m.position.set(0,.32,turn?-5:5);if(!coins.includes(st)){coins.push(st);scene.add(st.m)}}
+function shoot(x,z,v){const p=st.m.position,d=Math.hypot(x-p.x,z-p.z)||1;st.vx=(x-p.x)/d*v;st.vz=(z-p.z)/d*v;moving=true;fell=[]}
+function settle(){moving=false;const p=turn,foul=fell.includes("s");let own=fell.filter(t=>t===p).length;got[p]+=own;got[1-p]+=fell.filter(t=>t===1-p).length;
+if(fell.includes("q"))pending=p;
+if(foul){if(got[p]){got[p]--;back(p)}if(pending===p){pending=-1;back("q")}}
+else if(pending===p&&own){queen=p;pending=-1}else if(pending===p&&!fell.includes("q")){pending=-1;back("q")}
+for(const s of[0,1])if(!left(s)){if(queen<0){got[s]--;back(s)}else{const pts=got.map((g,i)=>g+(queen===i?3:0));return end((s?"Computer clears the board.":"You clear the board!")+" Points "+pts.join(" to ")+".")}}
+if(foul||!(own||fell.includes("q")))turn=1-p;reset();info(foul?"Foul!":turn?"Computer's turn.":"Your turn.");if(turn)setTimeout(cpu,900)}
+function cpu(){if(over)return;let pick={s:-1e9,x:0,sx:0,z:0,v:.4};
+coins.filter(c=>c.t===1||c.t==="q").forEach(c=>HOLES.forEach(([hx,hz])=>{const cx=c.m.position.x,cz=c.m.position.z,d=Math.hypot(hx-cx,hz-cz),ux=(hx-cx)/d,uz=(hz-cz)/d,gx=cx-ux*.86,gz=cz-uz*.86;
+for(let sx=-4;sx<=4;sx+=.5){const ax=gx-sx,az=gz+5,a=Math.hypot(ax,az),cut=(ax*ux+az*uz)/a;const s=cut*10-d*.3-a*.2;if(cut>.3&&s>pick.s)pick={s,sx,x:gx,z:gz,v:Math.min(.6,.22+(d+a)*.02/cut)}}}));
+st.m.position.x=pick.sx;shoot(pick.x+Math.random()*.3-.15,pick.z+Math.random()*.3-.15,pick.v)}
+tap=()=>{if(moving||turn)return;const[x,z]=pt();if(z>4.2&&Math.abs(x)<4.5){st.m.position.x=Math.max(-4,Math.min(4,x));return}const p=st.m.position;shoot(x,z,Math.min(.65,Math.hypot(x-p.x,z-p.z)*.06))};
+function update(){if(!moving)return;
+for(let k=0;k<3;k++){coins.forEach(c=>{const p=c.m.position;p.x+=c.vx/3;p.z+=c.vz/3;const lim=E-c.r;if(Math.abs(p.x)>lim){p.x=Math.sign(p.x)*lim;c.vx*=-.8}if(Math.abs(p.z)>lim){p.z=Math.sign(p.z)*lim;c.vz*=-.8}});
+for(let i=0;i<coins.length;i++)for(let j=i+1;j<coins.length;j++){const a=coins[i],b=coins[j],dx=b.m.position.x-a.m.position.x,dz=b.m.position.z-a.m.position.z,d=Math.hypot(dx,dz),min=a.r+b.r;if(d>=min||!d)continue;
+const nx=dx/d,nz=dz/d,ma=a.r*a.r,mb=b.r*b.r,o=(min-d)/2;a.m.position.x-=nx*o;a.m.position.z-=nz*o;b.m.position.x+=nx*o;b.m.position.z+=nz*o;
+const v=(a.vx-b.vx)*nx+(a.vz-b.vz)*nz;if(v>0){const J=1.9*v/(1/ma+1/mb);a.vx-=J/ma*nx;a.vz-=J/ma*nz;b.vx+=J/mb*nx;b.vz+=J/mb*nz}}
+coins=coins.filter(c=>{if(!HOLES.some(([x,z])=>Math.hypot(c.m.position.x-x,c.m.position.z-z)<.65))return true;fell.push(c.t);scene.remove(c.m);return false})}
+coins.forEach(c=>{c.vx*=.982;c.vz*=.982;if(Math.hypot(c.vx,c.vz)<.008)c.vx=c.vz=0});
+if(coins.every(c=>!c.vx&&!c.vz))settle()}
+function front(){const k=Math.max(1,.95/cam.aspect);cam.position.set(0,20*k,10*k);cam.lookAt(0,0,.3)}front();addEventListener("resize",front);
+info("Tap your baseline to move the striker, then tap to shoot.");
+
+let last=0,acc=0;(function loop(t=0){requestAnimationFrame(loop);acc+=Math.min(100,t-last);last=t;while(acc>16){acc-=16;if(on&&!over)update()}ren.render(scene,cam)})();
+</script><a href="../index.html" aria-label="All games" title="All games" onpointerdown="event.stopPropagation()" style="position:fixed;left:6px;bottom:calc(6px + env(safe-area-inset-bottom,0px));z-index:99;width:34px;height:34px;border-radius:50%;background:#000a;color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font:20px/1 system-ui,sans-serif;text-decoration:none">&#8962;</a></body></html>

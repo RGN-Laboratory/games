@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Battleship</title><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%9A%A2%3C/text%3E%3C/svg%3E">
+<meta name="claude:search" content="A Battleship naval combat game against the computer. Shuffle your fleet, fire at squares on the enemy grid, and sink all five ships first. Two ten by ten ocean boards with red hit and white miss pegs.">
+<style>
+:root{--bg:#14285c;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0a1433}}
+:root[data-theme="dark"]{--bg:#0a1433}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:#fff;font-family:system-ui,sans-serif;display:flex;flex-direction:column;text-align:center;overflow:hidden}
+header{display:flex;justify-content:space-between;align-items:center;padding:10px 20px}
+header b{display:block;font-size:1.8rem}
+h1{margin:0;font-size:1.4rem}
+#stage{flex:1;min-height:0;position:relative}
+canvas{display:block;position:absolute;inset:0;cursor:crosshair}
+#msg{font-weight:800;min-height:2.8em;padding:4px 12px}
+nav{display:flex;gap:10px;justify-content:center;padding:0 12px 14px}
+button{font:800 1rem system-ui,sans-serif;border:0;border-radius:12px;padding:12px 18px;background:#ffd23f;color:#1b1f4a}
+button:disabled{opacity:.35}
+</style>
+</head>
+<body>
+<header>
+  <div>Enemy ships<b id="enemy">5</b></div>
+  <h1>Battleship</h1>
+  <div>Your ships<b id="mine">5</b></div>
+</header>
+<div id="stage"></div>
+<div id="msg" aria-live="polite"></div>
+<nav><button id="shuffle">Shuffle my fleet</button><button id="again">New game</button></nav>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $ = id => document.getElementById(id), stage = $('stage');
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+stage.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, 1, .1, 200);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x223366, .85));
+const sun = new THREE.DirectionalLight(0xffffff, .5);
+sun.position.set(4, 10, 5);
+scene.add(sun);
+
+const N = 10, SIZES = [5,4,3,3,2], NAMES = ['Carrier','Battleship','Cruiser','Submarine','Destroyer'];
+const mat = c => new THREE.MeshStandardMaterial({color:c, roughness:.6});
+const tileGeo = new THREE.BoxGeometry(.93, .2, .93), shipGeo = new THREE.BoxGeometry(.72, .3, .72);
+const peg = new THREE.CylinderGeometry(.16, .22, .6, 16);
+// boards[0] is yours, boards[1] is the enemy's
+const boards = [0,1].map(who => {
+  const group = new THREE.Group(), extras = new THREE.Group();
+  scene.add(group);
+  group.add(extras);
+  const tiles = [...Array(N*N)].map((_, i) => {
+    const t = new THREE.Mesh(tileGeo, mat(who ? 0x2f74d0 : 0x3c8fbf));
+    t.position.set(i%N - 4.5, 0, Math.floor(i/N) - 4.5);
+    t.userData.i = i;
+    group.add(t);
+    return t;
+  });
+  return {group, extras, tiles};
+});
+let over, turn, started, timer;
+
+function fleet(){
+  const taken = new Set();
+  return SIZES.map((len, k) => {
+    while (true){
+      const across = Math.random() < .5;
+      const r = Math.random()*(across ? N : N-len+1)|0, c = Math.random()*(across ? N-len+1 : N)|0;
+      const cells = [...Array(len)].map((_, j) => (r + (across ? 0 : j))*N + c + (across ? j : 0));
+      if (cells.some(i => taken.has(i))) continue;
+      cells.forEach(i => taken.add(i));
+      return {name:NAMES[k], cells};
+    }
+  });
+}
+function drawShip(b, ship, color){
+  ship.cells.forEach(i => {
+    const m = new THREE.Mesh(shipGeo, mat(color));
+    m.position.copy(b.tiles[i].position).y = .2;
+    b.extras.add(m);
+  });
+}
+function deploy(b){
+  b.extras.children.slice().forEach(m => b.extras.remove(m));
+  b.ships = fleet();
+  b.shots = new Set();
+}
+function count(){
+  const left = b => b.ships.filter(s => !s.cells.every(i => b.shots.has(i))).length;
+  $('enemy').textContent = left(boards[1]); $('mine').textContent = left(boards[0]);
+}
+function newGame(){
+  clearTimeout(timer);
+  boards.forEach(deploy);
+  boards[0].ships.forEach(s => drawShip(boards[0], s, 0xc9d1dc));
+  over = started = false; turn = 1;
+  $('shuffle').disabled = false;
+  $('msg').textContent = 'Tap a square on the enemy grid to fire';
+  count();
+}
+function fire(who, i){ // who = board being shot at
+  const b = boards[who];
+  b.shots.add(i);
+  const ship = b.ships.find(s => s.cells.includes(i));
+  const m = new THREE.Mesh(peg, mat(ship ? 0xff3b3b : 0xffffff));
+  m.position.copy(b.tiles[i].position).y = 2.5;
+  m.userData.peg = true;
+  b.extras.add(m);
+  const sunk = ship && ship.cells.every(j => b.shots.has(j));
+  if (sunk && who) drawShip(b, ship, 0x555c6e);
+  count();
+  over = b.ships.every(s => s.cells.every(j => b.shots.has(j)));
+  const shooter = who ? 'You' : 'Enemy';
+  let text = `${shooter}: ${sunk ? `sank the ${ship.name}!` : ship ? 'hit!' : 'miss.'}`;
+  if (over){
+    text = who ? 'You sank the whole fleet. You win! 🏆' : 'Your fleet is gone. The computer wins.';
+    if (!who) boards[1].ships.forEach(s => drawShip(boards[1], s, 0x8891a5));
+  }
+  $('msg').textContent = text;
+}
+function enemyTurn(){
+  const b = boards[0], free = i => !b.shots.has(i);
+  const sunk = i => b.ships.some(s => s.cells.includes(i) && s.cells.every(j => b.shots.has(j)));
+  // hits on ships that are still afloat
+  const hits = [...b.shots].filter(i => !sunk(i) && b.ships.some(s => s.cells.includes(i)));
+  const next = [], line = [];
+  hits.forEach(i => [[0,1],[0,-1],[1,0],[-1,0]].forEach(([dr, dc]) => {
+    const r = Math.floor(i/N) + dr, c = i%N + dc, j = r*N + c;
+    if (r < 0 || r >= N || c < 0 || c >= N || !free(j)) return;
+    next.push(j);
+    if (hits.includes(i - dr*N - dc) && i%N - dc >= 0 && i%N - dc < N) line.push(j);
+  }));
+  const hunt = [...Array(N*N).keys()].filter(i => free(i) && (Math.floor(i/N) + i%N) % 2 === 0);
+  const rest = [...Array(N*N).keys()].filter(free);
+  const pool = [line, next, hunt, rest].find(p => p.length);
+  fire(0, pool[Math.random()*pool.length|0]);
+  turn = 1;
+}
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+renderer.domElement.addEventListener('pointerdown', e => {
+  const r = renderer.domElement.getBoundingClientRect();
+  mouse.set((e.clientX - r.left)/r.width*2 - 1, -(e.clientY - r.top)/r.height*2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const hit = ray.intersectObjects(boards[1].tiles)[0];
+  if (!hit || over || turn !== 1 || boards[1].shots.has(hit.object.userData.i)) return;
+  started = true; $('shuffle').disabled = true;
+  fire(1, hit.object.userData.i);
+  if (!over){ turn = 0; timer = setTimeout(enemyTurn, 800); }
+});
+$('again').onclick = newGame;
+$('shuffle').onclick = () => {
+  if (started) return;
+  deploy(boards[0]);
+  boards[0].ships.forEach(s => drawShip(boards[0], s, 0xc9d1dc));
+};
+new ResizeObserver(() => {
+  const w = stage.clientWidth, h = stage.clientHeight, t = Math.tan(20*Math.PI/180);
+  renderer.setSize(w, h);
+  camera.aspect = w/h;
+  const wide = camera.aspect > 1.1; // side by side, or enemy above yours on phones
+  boards[0].group.position.set(wide ? -5.6 : 0, 0, wide ? 0 : 5.5);
+  boards[1].group.position.set(wide ? 5.6 : 0, 0, wide ? 0 : -5.5);
+  const halfW = wide ? 10.8 : 5.2, halfH = wide ? 5.4 : 10.8;
+  const d = Math.max(halfW/(t*camera.aspect), halfH/t)*1.05;
+  camera.position.set(0, d*.93, d*.37);
+  camera.lookAt(0, 0, .3);
+  camera.updateProjectionMatrix();
+}).observe(stage);
+newGame();
+renderer.setAnimationLoop(() => {
+  boards.forEach(b => b.extras.children.forEach(m => {
+    if (m.userData.peg) m.position.y += (.4 - m.position.y)*.2;
+  }));
+  renderer.render(scene, camera);
+});
+</script>
+<a href="../index.html" aria-label="All games" title="All games" onpointerdown="event.stopPropagation()" style="position:fixed;left:6px;top:76px;z-index:99;width:34px;height:34px;border-radius:50%;background:#000a;color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font:20px/1 system-ui,sans-serif;text-decoration:none">&#8962;</a></body>
+</html>

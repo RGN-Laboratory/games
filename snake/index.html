@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Snake</title><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%90%8D%3C/text%3E%3C/svg%3E">
+<meta name="claude:search" content="A version of the classic Snake game. Steer the snake around a tilted board, eat apples to grow and speed up, and avoid the walls and your own tail. Controls are arrow keys, WASD, swipes or on-screen buttons.">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#bfe3d0;--ink:#123c2c;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0d241c;--ink:#dff5e8}}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:800 18px "Baloo 2",system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:6px;touch-action:none}
+#hud{display:flex;gap:24px;padding-top:8px}
+#stage{flex:1;width:100%;min-height:240px;position:relative}
+canvas{position:absolute;left:0;top:0}
+#msg{min-height:28px;text-align:center}
+button{font:inherit;background:#ffc233;color:#123c2c;border:0;border-bottom:4px solid #b88400;border-radius:8px;padding:6px 18px;cursor:pointer}
+#pad{display:grid;grid-template-columns:repeat(3,64px);gap:4px;padding-bottom:8px}
+#up{grid-column:2}#left{grid-column:1}
+</style>
+</head>
+<body>
+<div id="hud"><span id="score">Score 0</span><span id="best">Best 0</span></div>
+<div id="stage"></div>
+<div id="msg">Press Start, then steer with arrows or swipes.</div>
+<button id="go">Start game</button>
+<div id="pad"><button id="up" aria-label="Up">▲</button><button id="left" aria-label="Left">◀</button><button id="down" aria-label="Down">▼</button><button id="right" aria-label="Right">▶</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),N=15,H=7;
+const box=$("stage"),scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(42,1,.1,100);
+const ren=new THREE.WebGLRenderer({antialias:true,alpha:true});
+ren.setPixelRatio(Math.min(devicePixelRatio,2));box.appendChild(ren.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x335544,.85));
+const sun=new THREE.DirectionalLight(0xffffff,.55);sun.position.set(5,10,4);scene.add(sun);
+const mat=c=>new THREE.MeshLambertMaterial({color:c});
+const mesh=(geo,m,x=0,y=0,z=0,p=scene)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);p.add(o);return o};
+const tile=new THREE.BoxGeometry(1,.4,1),light=mat(0x79c267),dark=mat(0x68b058);
+for(let x=0;x<N;x++)for(let z=0;z<N;z++)mesh(tile,(x+z)%2?light:dark,x-H,-.2,z-H);
+const wood=mat(0x8a5a2b),long=new THREE.BoxGeometry(N+1,.7,.5),side=new THREE.BoxGeometry(.5,.7,N);
+[-1,1].forEach(s=>{mesh(long,wood,0,.1,s*(H+.75));mesh(side,wood,s*(H+.75),.1,0)});
+const ball=new THREE.SphereGeometry(.48,18,12),skin=mat(0xf2a71b),band=mat(0x7a3b12);
+const snakeGroup=new THREE.Group();scene.add(snakeGroup);
+const head=new THREE.Group();scene.add(head);
+mesh(ball,skin,0,0,0,head).scale.set(1.15,1,1.15);
+const eye=new THREE.SphereGeometry(.12,10,8),black=mat(0x111111);
+[-.25,.25].forEach(x=>mesh(eye,black,x,.35,.35,head));
+mesh(new THREE.BoxGeometry(.1,.05,.45),mat(0xd6453d),0,-.05,.7,head);
+const apple=new THREE.Group();scene.add(apple);
+mesh(ball,mat(0xd6453d),0,0,0,apple).scale.setScalar(.85);
+mesh(new THREE.CylinderGeometry(.05,.05,.3),wood,0,.5,0,apple);
+
+let snake,dir,queue,food,score,best=0,timer,running=false;
+try{best=+localStorage.getItem("snakeBest")||0}catch(e){}
+$("best").textContent="Best "+best;
+const same=(a,b)=>a[0]===b[0]&&a[1]===b[1];
+function draw(){
+ snakeGroup.clear();
+ snake.slice(1).forEach((p,i)=>mesh(ball,i%3===2?band:skin,p[0]-H,.45,p[1]-H,snakeGroup).scale.setScalar(1-.45*i/snake.length));
+ head.position.set(snake[0][0]-H,.5,snake[0][1]-H);
+ head.rotation.y=Math.atan2(dir[0],dir[1]);
+}
+function drop(){
+ const free=[];
+ for(let x=0;x<N;x++)for(let z=0;z<N;z++)if(!snake.some(p=>same(p,[x,z])))free.push([x,z]);
+ food=free[Math.random()*free.length|0];
+ apple.visible=!!food;
+ if(food)apple.position.set(food[0]-H,.5,food[1]-H);
+}
+function reset(){snake=[[7,7],[7,6],[7,5]];dir=[0,1];queue=[];score=0;$("score").textContent="Score 0";drop();draw()}
+function step(){
+ if(queue.length)dir=queue.shift();
+ const n=[snake[0][0]+dir[0],snake[0][1]+dir[1]],eat=food&&same(n,food);
+ const body=eat?snake:snake.slice(0,-1);
+ if(n[0]<0||n[1]<0||n[0]>=N||n[1]>=N||body.some(p=>same(p,n)))return end("Game over. You scored "+score+".");
+ snake.unshift(n);
+ if(eat){
+  score++;$("score").textContent="Score "+score;
+  if(score>best){best=score;$("best").textContent="Best "+best;try{localStorage.setItem("snakeBest",best)}catch(e){}}
+  drop();
+  if(!food){draw();return end("You filled the board. You win!")}
+ }else snake.pop();
+ draw();
+ timer=setTimeout(step,Math.max(90,220-score*5));
+}
+function end(text){running=false;clearTimeout(timer);$("msg").textContent=text;$("go").textContent="Play again";$("go").hidden=false}
+function start(){reset();running=true;$("go").hidden=true;$("msg").textContent="Eat the apples.";timer=setTimeout(step,500)}
+function turn(x,z){
+ if(!running)return;
+ const last=queue.length?queue[queue.length-1]:dir;
+ if(queue.length<2&&x*last[0]+z*last[1]===0)queue.push([x,z]);
+}
+const D={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
+const K={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right",w:"up",s:"down",a:"left",d:"right"};
+addEventListener("keydown",e=>{const k=K[e.key]||K[e.key.toLowerCase()];if(k){e.preventDefault();turn(...D[k])}});
+Object.keys(D).forEach(k=>$(k).onpointerdown=()=>turn(...D[k]));
+let sx,sy;
+box.onpointerdown=e=>{sx=e.clientX;sy=e.clientY;box.setPointerCapture(e.pointerId)};
+box.onpointerup=e=>{const x=e.clientX-sx,y=e.clientY-sy;if(Math.max(Math.abs(x),Math.abs(y))<20)return;Math.abs(x)>Math.abs(y)?turn(Math.sign(x),0):turn(0,Math.sign(y))};
+$("go").onclick=start;
+function size(){
+ const w=box.clientWidth,h=box.clientHeight;ren.setSize(w,h);cam.aspect=w/h;
+ const k=Math.max(1,1.15/cam.aspect);
+ cam.position.set(0,18*k,13*k);cam.lookAt(0,0,.5);cam.updateProjectionMatrix();
+}
+addEventListener("resize",size);size();reset();
+(function loop(t=0){requestAnimationFrame(loop);apple.position.y=.55+Math.sin(t/250)*.12;apple.rotation.y=t/700;ren.render(scene,cam)})();
+</script>
+<a href="../index.html" aria-label="All games" title="All games" onpointerdown="event.stopPropagation()" style="position:fixed;left:6px;top:76px;z-index:99;width:34px;height:34px;border-radius:50%;background:#000a;color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font:20px/1 system-ui,sans-serif;text-decoration:none">&#8962;</a></body>
+</html>

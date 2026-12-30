@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sudoku</title><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E9%EF%B8%8F%E2%83%A3%3C/text%3E%3C/svg%3E">
+<meta name="claude:search" content="A Sudoku number puzzle with easy, medium and hard levels. Each new puzzle has a single solution. Tap a tile, enter a digit, and clashing numbers turn red.">
+<style>
+:root{--bg:#2b3fc4;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#151a4a}}
+:root[data-theme="dark"]{--bg:#151a4a}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:#fff;font-family:system-ui,sans-serif;display:flex;flex-direction:column;text-align:center;overflow:hidden}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 16px}
+h1{margin:0;font-size:1.3rem}
+#stage{flex:1;min-height:0;position:relative}
+canvas{display:block;position:absolute;inset:0;cursor:pointer}
+#msg{font-weight:800;min-height:1.5em;margin:6px}
+#pad{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;width:min(100%,460px);margin:0 auto;padding:0 8px;box-sizing:border-box}
+nav{display:flex;gap:10px;justify-content:center;padding:10px 12px 14px}
+button,select{font:800 1.1rem system-ui,sans-serif;border:0;border-radius:10px;padding:11px 12px;background:#ffd23f;color:#1b1f4a}
+</style>
+</head>
+<body>
+<header>
+  <div id="time">0:00</div>
+  <h1>Sudoku</h1>
+  <div id="left"></div>
+</header>
+<div id="stage"></div>
+<div id="msg" aria-live="polite"></div>
+<div id="pad"></div>
+<nav>
+  <select id="level" aria-label="Difficulty"><option value="38">Easy</option><option value="48">Medium</option><option value="54">Hard</option></select>
+  <button id="again">New puzzle</button>
+</nav>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $ = id => document.getElementById(id), stage = $('stage');
+const shuffle = a => { for (let i=a.length-1;i>0;i--){ const j = Math.random()*(i+1)|0; [a[i],a[j]] = [a[j],a[i]]; } return a; };
+const sameBox = (a, b) => (a/27|0) === (b/27|0) && ((a%9)/3|0) === ((b%9)/3|0);
+const PEERS = [...Array(81)].map((_, i) => [...Array(81).keys()].filter(j =>
+  j !== i && ((j/9|0) === (i/9|0) || j%9 === i%9 || sameBox(i, j))));
+// count solutions (stops at limit), always branching on the most constrained cell
+function solve(g, limit, random){
+  let cell = -1, options = null;
+  for (let i=0;i<81;i++){
+    if (g[i]) continue;
+    const used = new Set(PEERS[i].map(j => g[j]));
+    const free = [1,2,3,4,5,6,7,8,9].filter(v => !used.has(v));
+    if (!options || free.length < options.length){ cell = i; options = free; if (free.length < 2) break; }
+  }
+  if (cell < 0) return 1;
+  let total = 0;
+  for (const v of random ? shuffle(options) : options){
+    g[cell] = v;
+    total += solve(g, limit - total, random);
+    if (total >= limit){ if (!random) g[cell] = 0; return total; }
+    g[cell] = 0;
+  }
+  return total;
+}
+function generate(holes){
+  const full = Array(81).fill(0);
+  solve(full, 1, true);
+  const puzzle = full.slice();
+  let removed = 0;
+  for (const i of shuffle([...Array(81).keys()])){
+    if (removed === holes) break;
+    const v = puzzle[i];
+    puzzle[i] = 0;
+    if (solve(puzzle.slice(), 2) === 1) removed++; else puzzle[i] = v;
+  }
+  return puzzle;
+}
+
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+stage.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, 1, .1, 100);
+scene.add(new THREE.AmbientLight(0xffffff, .65));
+const sun = new THREE.DirectionalLight(0xffffff, .4);
+sun.position.set(3, 8, 5);
+scene.add(sun);
+const textures = {};
+function texture(v, given){
+  const key = v + (given ? 'g' : '');
+  if (textures[key]) return textures[key];
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 128);
+  g.fillStyle = given ? '#1b1f4a' : '#2f5bea'; g.font = '800 88px system-ui, sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(v || '', 64, 70);
+  return textures[key] = new THREE.CanvasTexture(c);
+}
+const geo = new THREE.BoxGeometry(.95, .3, .95);
+const spread = k => k - 4 + (Math.floor(k/3) - 1)*.16; // wider gaps between 3x3 boxes
+const tiles = [...Array(81)].map((_, i) => {
+  const t = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({roughness:.7}));
+  t.position.set(spread(i%9), 0, spread(i/9|0));
+  t.userData.i = i;
+  scene.add(t);
+  return t;
+});
+
+let grid, given, selected = 0, done = false, start = 0;
+const clash = i => grid[i] && PEERS[i].some(j => grid[j] === grid[i]);
+function refresh(){
+  tiles.forEach((t, i) => {
+    t.material.map = texture(grid[i], given[i]);
+    t.material.needsUpdate = true;
+    const same = grid[selected] && grid[i] === grid[selected];
+    t.material.color.set(clash(i) ? 0xff8a9a : i === selected ? 0xffd23f : same ? 0xffeaa0
+      : PEERS[selected].includes(i) ? 0xc9d2ff : 0xffffff);
+  });
+  const empty = grid.filter(v => !v).length;
+  $('left').textContent = `${empty} left`;
+  done = !empty && !grid.some((_, i) => clash(i));
+  $('msg').textContent = done ? `Solved in ${$('time').textContent}! 🎉`
+    : grid.some((_, i) => clash(i)) ? 'Red numbers clash' : 'Tap a tile, then a number';
+}
+function enter(v){
+  if (done || given[selected]) return;
+  grid[selected] = v;
+  refresh();
+}
+function newGame(){
+  grid = generate(+$('level').value);
+  given = grid.map(Boolean);
+  selected = grid.indexOf(0);
+  start = performance.now();
+  $('time').textContent = '0:00';
+  refresh();
+}
+[1,2,3,4,5,6,7,8,9,0].forEach(v => {
+  const b = document.createElement('button');
+  b.textContent = v || 'Erase';
+  b.onclick = () => enter(v);
+  $('pad').appendChild(b);
+});
+$('again').onclick = $('level').onchange = () => { document.activeElement.blur(); newGame(); };
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'SELECT') return;
+  if (/^[1-9]$/.test(e.key)) enter(+e.key);
+  if (['Backspace','Delete','0'].includes(e.key)) enter(0);
+  const move = {ArrowLeft:-1, ArrowRight:1, ArrowUp:-9, ArrowDown:9}[e.key];
+  if (move){ e.preventDefault(); selected = (selected + move + 81)%81; refresh(); }
+});
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+renderer.domElement.addEventListener('pointerdown', e => {
+  const r = renderer.domElement.getBoundingClientRect();
+  mouse.set((e.clientX - r.left)/r.width*2 - 1, -(e.clientY - r.top)/r.height*2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const hit = ray.intersectObjects(tiles)[0];
+  if (hit){ selected = hit.object.userData.i; refresh(); }
+});
+new ResizeObserver(() => {
+  const w = stage.clientWidth, h = stage.clientHeight, t = Math.tan(20*Math.PI/180);
+  renderer.setSize(w, h);
+  camera.aspect = w/h;
+  const d = Math.max(4.85/(t*camera.aspect), 4.85/t)*1.04;
+  camera.position.set(0, d*.97, d*.24);
+  camera.lookAt(0, 0, .1);
+  camera.updateProjectionMatrix();
+}).observe(stage);
+newGame();
+renderer.setAnimationLoop(now => {
+  if (!done){
+    const s = Math.max(0, (now - start)/1000|0);
+    $('time').textContent = `${s/60|0}:${String(s%60).padStart(2,'0')}`;
+  }
+  tiles.forEach((t, i) => t.position.y += ((i === selected ? .25 : 0) - t.position.y)*.25);
+  renderer.render(scene, camera);
+});
+</script>
+<a href="../index.html" aria-label="All games" title="All games" onpointerdown="event.stopPropagation()" style="position:fixed;left:6px;top:76px;z-index:99;width:34px;height:34px;border-radius:50%;background:#000a;color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font:20px/1 system-ui,sans-serif;text-decoration:none">&#8962;</a></body>
+</html>

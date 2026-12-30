@@ -1,0 +1,32 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dominoes</title><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%94%B3%3C/text%3E%3C/svg%3E">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#3b1f2b;font:16px system-ui,sans-serif;color:#fff}canvas{display:block;touch-action:manipulation}#bar{position:fixed;top:0;left:0;right:0;padding:10px;text-align:center;text-shadow:0 1px 3px #000}button{font:inherit;margin:4px;padding:6px 14px;border:0;border-radius:6px;cursor:pointer}</style></head><body><div id="bar"><div id="msg"></div><button onclick="put(0)">Play left</button><button onclick="put(1)">Play right</button><button onclick="draw()">Draw or pass</button><button onclick="reset()">New game</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script>
+const S=new THREE.Scene,C=new THREE.PerspectiveCamera(40,1,.1,200),R=new THREE.WebGLRenderer({antialias:true,alpha:true});document.body.appendChild(R.domElement);
+S.add(new THREE.AmbientLight(0xffffff,.6));const L=new THREE.DirectionalLight(0xffffff,.6);L.position.set(-5,10,12);S.add(L);
+function fit(d,y){const a=innerWidth/innerHeight;C.aspect=a;const k=d*Math.max(1,.95/a);C.position.set(0,-k*y,k);C.lookAt(0,0,0);C.updateProjectionMatrix();R.setSize(innerWidth,innerHeight);R.setPixelRatio(devicePixelRatio)}
+function mesh(g,c,x,y,z){const m=new THREE.Mesh(g,c.isMaterial||Array.isArray(c)?c:new THREE.MeshPhongMaterial({color:c}));m.position.set(x,y,z);S.add(m);return m}
+const box=(w,h,d)=>new THREE.BoxGeometry(w,h,d),say=t=>document.getElementById('msg').textContent=t,ray=new THREE.Raycaster;
+function onPick(list,f){R.domElement.addEventListener('pointerdown',e=>{ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},C);const h=ray.intersectObjects(list())[0];if(h)f(h.object)})}
+(function loop(){requestAnimationFrame(loop);R.render(S,C)})();
+let pile,me,ai,chain,sel,over,passes,busy,meshes=[],timer;const cache={};
+const P=[[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]];
+function tex(a,b){return cache[a+'-'+b]||(cache[a+'-'+b]=(()=>{const c=document.createElement('canvas');c.width=96;c.height=192;const x=c.getContext('2d');x.fillStyle='#f7f0dd';x.fillRect(0,0,96,192);x.fillStyle='#1d1a1a';x.fillRect(8,94,80,4);[a,b].forEach((n,h)=>P[n].forEach(i=>{x.beginPath();x.arc(22+i%3*26,h*96+22+(i/3|0)*26,9,0,7);x.fill()}));return new THREE.CanvasTexture(c)})())}
+function tile(t,x,y,rot,hidden){const s=new THREE.MeshPhongMaterial({color:0xd8cfb8}),f=new THREE.MeshPhongMaterial(hidden?{color:0x7a2e3a}:{map:tex(t[0],t[1])});const m=mesh(box(.96,1.92,.3),[s,s,s,s,f,s],x,y,0);m.rotation.z=rot;meshes.push(m);return m}
+function render(){meshes.forEach(m=>S.remove(m));meshes=[];
+ai.forEach((t,i)=>tile(t,(i%10-(Math.min(ai.length,10)-1)/2)*1.2,6-(i/10|0)*.5,0,!over).position.z=i/10|0);
+let x=-7,row=0,dir=1;chain.forEach(t=>{const d=t[0]===t[1],w=d?1:2;if(dir*x+w>7){row++;dir=-dir;x=-7*dir}tile(t,x+dir*w/2,3.2-row*2.1,d?0:dir*Math.PI/2);x+=dir*w});
+me.forEach((t,i)=>{const m=tile(t,(i%10-(Math.min(me.length,10)-1)/2)*1.2,-5.4-(i/10|0)*2.1+(t===sel?.4:0),0);m.t=t})}
+const ends=()=>[chain[0][0],chain[chain.length-1][1]];
+const fits=(t,side)=>!chain.length||t.includes(ends()[side]);
+function place(hand,t,side){hand.splice(hand.indexOf(t),1);if(!chain.length)chain.push(t);else{const e=ends()[side],o=t[0]===e?t[1]:t[0];side?chain.push([e,o]):chain.unshift([o,e])}passes=0}
+const pips=h=>h.reduce((s,t)=>s+t[0]+t[1],0);
+function finish(){over=true;const a=pips(me),b=pips(ai);say((!me.length||(ai.length&&a<b)?'You win!':a===b&&me.length&&ai.length?'Draw.':'Computer wins.')+' Pips left: you '+a+', computer '+b)}
+function next(msg){sel=null;if(!me.length||!ai.length||passes>1)finish();else say(msg);render()}
+function turnAI(){busy=true;timer=setTimeout(()=>{busy=false;let t,side;const find=()=>ai.slice().sort((a,b)=>b[0]+b[1]-a[0]-a[1]).some(c=>[0,1].some(s=>fits(c,s)&&(t=c,side=s,true)));
+while(!find()&&pile.length)ai.push(pile.pop());if(t)place(ai,t,side);else passes++;next(t?'Your turn.':'Computer passed. Your turn.')},700)}
+function put(side){if(over||busy)return;if(!sel)return say('Tap one of your tiles first.');if(!fits(sel,side))return say('That tile does not match that end.');place(me,sel,side);next('Computer is thinking.');if(!over)turnAI()}
+function draw(){if(over||busy)return;if(me.some(t=>fits(t,0)||fits(t,1)))return say('You have a tile you can play.');if(pile.length){me.push(pile.pop());return next('You drew a tile.')}passes++;next('You passed.');if(!over)turnAI()}
+function reset(){clearTimeout(timer);pile=[];for(let a=0;a<7;a++)for(let b=a;b<7;b++)pile.push([a,b]);pile.sort(()=>Math.random()-.5);me=pile.splice(0,7);ai=pile.splice(0,7);chain=[];sel=null;over=busy=false;passes=0;say('Your turn. Tap a tile.');render()}
+onPick(()=>meshes,m=>{if(!m.t||over||busy)return;sel=m.t;if(!fits(sel,0)&&!fits(sel,1)){sel=null;say('That tile does not fit.')}else if(!chain.length||!fits(sel,0))return put(chain.length?1:0);else if(!fits(sel,1))return put(0);else say('Choose Play left or Play right.');render()});
+onresize=()=>fit(22,0);onresize();reset();
+</script><a href="../index.html" aria-label="All games" title="All games" onpointerdown="event.stopPropagation()" style="position:fixed;left:6px;bottom:calc(6px + env(safe-area-inset-bottom,0px));z-index:99;width:34px;height:34px;border-radius:50%;background:#000a;color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font:20px/1 system-ui,sans-serif;text-decoration:none">&#8962;</a></body></html>

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dots and Boxes</title><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%94%B2%3C/text%3E%3C/svg%3E">
+<meta name="claude:search" content="A Dots and Boxes pencil-and-paper game. Draw lines between dots, close boxes to claim them and take another turn. Play the computer or a friend on a small, medium or large board.">
+<style>
+:root{--bg:#2b3fc4;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#151a4a}}
+:root[data-theme="dark"]{--bg:#151a4a}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:#fff;font-family:system-ui,sans-serif;display:flex;flex-direction:column;text-align:center;overflow:hidden}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 20px}
+header b{display:block;font-size:2.4rem;line-height:1}
+h1{margin:0;font-size:clamp(1.1rem,4vw,1.6rem)}
+#stage{flex:1;min-height:0;position:relative;touch-action:none}
+canvas{display:block;position:absolute;inset:0;cursor:pointer}
+#msg{font-size:1.4rem;font-weight:800;min-height:2em}
+nav{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:0 12px 16px}
+select,button{font:700 1rem system-ui,sans-serif;border:0;border-radius:12px;padding:12px;background:#ffd23f;color:#1b1f4a}
+</style>
+</head>
+<body>
+<header>
+  <div>Red<b id="s0">0</b></div>
+  <h1>Dots and Boxes</h1>
+  <div>Yellow<b id="s1">0</b></div>
+</header>
+<div id="stage"></div>
+<div id="msg" aria-live="polite"></div>
+<nav>
+  <select id="mode" aria-label="Opponent"><option value="cpu">Vs computer</option><option value="two">Two players</option></select>
+  <select id="size" aria-label="Board size"><option value="3">3 × 3</option><option value="4" selected>4 × 4</option><option value="5">5 × 5</option></select>
+  <button id="again">New game</button>
+</nav>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $ = id => document.getElementById(id), stage = $('stage');
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+stage.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, 1, .1, 100);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x334488, .8));
+const sun = new THREE.DirectionalLight(0xffffff, .55);
+sun.position.set(3, 8, 4);
+scene.add(sun);
+
+const COLORS = [0xff5d73, 0xffd23f], NAMES = ['Red','Yellow'];
+const group = new THREE.Group();
+scene.add(group);
+let n, edges, boxes, turn, score, timer, hover = null;
+const cpuTurn = () => $('mode').value === 'cpu' && turn === 1;
+
+function add(geo, color, x, y, z){
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({color, roughness:.5}));
+  m.position.set(x, y, z);
+  group.add(m);
+  return m;
+}
+function addEdge(horizontal, col, row){
+  const x = col - n/2 + (horizontal ? .5 : 0), z = row - n/2 + (horizontal ? 0 : .5);
+  const m = add(new THREE.BoxGeometry(horizontal ? .8 : .16, .12, horizontal ? .16 : .8), 0x8c9aec, x, 0, z);
+  const e = {m, taken:false, boxes:[]};
+  m.userData.e = e;
+  edges.push(e);
+  return e;
+}
+function newGame(){
+  clearTimeout(timer);
+  group.children.slice().forEach(m => { group.remove(m); m.geometry.dispose(); m.material.dispose(); });
+  n = +$('size').value;
+  edges = []; boxes = []; score = [0,0]; turn = 0; hover = null;
+  const h = [], v = [];
+  for (let r=0;r<=n;r++) for (let c=0;c<=n;c++){
+    add(new THREE.SphereGeometry(.14, 20, 14), 0xffffff, c - n/2, .05, r - n/2);
+    if (c < n) h[r*n + c] = addEdge(true, c, r);
+    if (r < n) v[r*(n+1) + c] = addEdge(false, c, r);
+  }
+  for (let r=0;r<n;r++) for (let c=0;c<n;c++){
+    const box = {r, c, owner:null, edges:[h[r*n+c], h[(r+1)*n+c], v[r*(n+1)+c], v[r*(n+1)+c+1]]};
+    box.edges.forEach(e => e.boxes.push(box));
+    boxes.push(box);
+  }
+  resize();
+  status();
+}
+const sides = b => b.edges.filter(e => e.taken).length;
+function status(){
+  $('s0').textContent = score[0]; $('s1').textContent = score[1];
+  if (boxes.every(b => b.owner !== null)){
+    $('msg').textContent = score[0] === score[1] ? 'It’s a draw!' : `${NAMES[score[0] > score[1] ? 0 : 1]} wins! 🏆`;
+    return;
+  }
+  $('msg').textContent = cpuTurn() ? 'Computer is thinking…' : `${NAMES[turn]} to draw`;
+  if (cpuTurn()) timer = setTimeout(computerMove, 500);
+}
+function take(e){
+  if (e.taken) return;
+  e.taken = true;
+  e.m.material.color.set(COLORS[turn]);
+  e.m.scale.y = 1.8;
+  let claimed = false;
+  e.boxes.forEach(b => {
+    if (sides(b) !== 4) return;
+    b.owner = turn;
+    score[turn]++;
+    claimed = true;
+    add(new THREE.BoxGeometry(.72, .14, .72), COLORS[turn], b.c - n/2 + .5, 0, b.r - n/2 + .5);
+  });
+  if (!claimed) turn = 1 - turn;
+  status();
+}
+// close a box if possible, otherwise avoid giving one away
+function computerMove(){
+  const free = edges.filter(e => !e.taken);
+  const closing = free.filter(e => e.boxes.some(b => sides(b) === 3));
+  const safe = free.filter(e => e.boxes.every(b => sides(b) < 2));
+  // forced to give away: pick the line that opens the fewest boxes
+  const cost = e => e.boxes.filter(b => sides(b) === 2).length;
+  const least = Math.min(...free.map(cost));
+  const pool = closing.length ? closing : safe.length ? safe : free.filter(e => cost(e) === least);
+  take(pool[Math.random()*pool.length|0]);
+}
+
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0,1,0), 0);
+function nearest(ev){ // the free line closest to the pointer, easy to tap on phones
+  const r = renderer.domElement.getBoundingClientRect(), p = new THREE.Vector3();
+  mouse.set((ev.clientX - r.left)/r.width*2 - 1, -(ev.clientY - r.top)/r.height*2 + 1);
+  ray.setFromCamera(mouse, camera);
+  if (!ray.ray.intersectPlane(plane, p)) return null;
+  let best = null, dist = .5;
+  edges.forEach(e => {
+    const d = p.distanceTo(e.m.position);
+    if (!e.taken && d < dist){ best = e; dist = d; }
+  });
+  return best;
+}
+renderer.domElement.addEventListener('pointermove', ev => hover = nearest(ev));
+renderer.domElement.addEventListener('pointerdown', ev => {
+  const e = nearest(ev);
+  if (e && !cpuTurn()) take(e);
+});
+function resize(){
+  const w = stage.clientWidth, h = stage.clientHeight, t = Math.tan(20*Math.PI/180);
+  renderer.setSize(w, h);
+  camera.aspect = w/h;
+  const half = (n || 4)/2 + .4, d = Math.max(half/(t*camera.aspect), half/t)*1.05;
+  camera.position.set(0, d*.9, d*.45);
+  camera.lookAt(0, 0, .1);
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(stage);
+$('again').onclick = $('mode').onchange = $('size').onchange = newGame;
+newGame();
+renderer.setAnimationLoop(() => {
+  edges.forEach(e => {
+    if (!e.taken) e.m.material.color.set(e === hover && !cpuTurn() ? 0xffffff : 0x8c9aec);
+  });
+  renderer.render(scene, camera);
+});
+</script>
+<a href="../index.html" aria-label="All games" title="All games" onpointerdown="event.stopPropagation()" style="position:fixed;left:6px;top:76px;z-index:99;width:34px;height:34px;border-radius:50%;background:#000a;color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font:20px/1 system-ui,sans-serif;text-decoration:none">&#8962;</a></body>
+</html>

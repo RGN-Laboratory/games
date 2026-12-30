@@ -1,0 +1,51 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Chinese Checkers</title><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%E2%9C%B3%EF%B8%8F%3C/text%3E%3C/svg%3E">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#14213d;color:#fff;font:700 18px system-ui,sans-serif;touch-action:none}canvas{display:block}#hud{position:fixed;top:8px;width:100%;text-align:center;pointer-events:none}</style></head><body><div id="hud"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script>
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(45,1,.1,200),ren=new THREE.WebGLRenderer({antialias:true});
+ren.setClearColor(0x14213d);document.body.appendChild(ren.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x333355,1));
+function size(){ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;const k=Math.max(1,1/cam.aspect);cam.position.set(0,20*k,15*k);cam.lookAt(0,0,0);cam.updateProjectionMatrix()}
+addEventListener("resize",size);size();
+function add(g,c,x,y,z){const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);scene.add(m);return m}
+const box=(w,h,d,c,x=0,z=0,y=.5)=>add(new THREE.BoxGeometry(w,h,d),c,x,y,z),ball=(r,c,x=0,z=0)=>add(new THREE.SphereGeometry(r,16,12),c,x,.5,z);
+box(15.4,.2,17,0x8a5a2b,0,0,-.2);
+const say=t=>document.getElementById("hud").textContent=t,ray=new THREE.Raycaster(),mouse=new THREE.Vector2(),keys={};
+let px=null,on=false,over=false;
+function aim(e){mouse.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);ray.setFromCamera(mouse,cam);px=ray.ray.origin.x-ray.ray.direction.x*ray.ray.origin.y/ray.ray.direction.y}
+addEventListener("pointermove",aim);
+addEventListener("pointerdown",e=>{if(over)return location.reload();aim(e);on=true;tap()});
+addEventListener("keydown",e=>{keys[e.key]=1;if(e.key===" "){if(over)location.reload();on=true;fire()}});
+addEventListener("keyup",e=>keys[e.key]=0);
+function steer(p){if(keys.ArrowLeft){p.position.x-=.25;px=null}if(keys.ArrowRight){p.position.x+=.25;px=null}if(px!==null)p.position.x=px;p.position.x=Math.max(-6,Math.min(6,p.position.x))}
+function end(t){over=true;say(t+" Tap to play again.")}
+let tap=()=>{},fire=()=>{};
+const S=1.1,H=[],id={},DIR=[[1,-1],[-1,1],[1,0],[-1,0],[0,1],[0,-1]];
+for(let z=-8;z<=8;z++)for(let x=-8;x<=8;x++){const y=-x-z;if(Math.min(x,y,z)>=-4||Math.max(x,y,z)<=4){id[x+","+z]=H.length;H.push({x,z,px:(x+z/2)*S,pz:z*S*.866})}}
+const nb=(i,[a,b],k)=>id[(H[i].x+a*k)+","+(H[i].z+b*k)];
+function dests(B,i){const out=new Set(),todo=[i];DIR.forEach(d=>{const j=nb(i,d,1);if(j!==undefined&&!B[j])out.add(j)});
+while(todo.length){const a=todo.pop();DIR.forEach(d=>{const m=nb(a,d,1),t=nb(a,d,2);if(t!==undefined&&m!==i&&B[m]&&(!B[t]||t===i)&&t!==i&&!out.has(t)){out.add(t);todo.push(t)}})}return[...out]}
+const inGoal=(i,s)=>s>0?H[i].z>4:H[i].z<-4;
+const dist=(a,b)=>{const x=H[a].x-H[b].x,z=H[a].z-H[b].z;return Math.max(Math.abs(x),Math.abs(z),Math.abs(x+z))};
+function won(B,p){const g=H.map((h,i)=>i).filter(i=>inGoal(i,p===2?1:-1));return g.every(i=>B[i])&&g.some(i=>B[i]===p)}
+function choose(B,p,hist){const s=p===2?1:-1,empty=H.map((h,i)=>i).filter(i=>inGoal(i,s)&&!B[i]);let best=null,top=-1e9;
+B.forEach((v,i)=>{if(v!==p)return;dests(B,i).forEach(j=>{if(inGoal(i,s)&&!inGoal(j,s))return;
+let g=s*(H[j].z-H[i].z)-.3*(Math.abs(H[j].px)-Math.abs(H[i].px))-.08*s*H[i].z;
+if(!inGoal(i,s)&&empty.length){const near=k=>Math.min(...empty.map(e=>dist(k,e)));g+=1.5*(near(i)-near(j))}
+if(hist.includes(i+">"+j)||hist.includes(j+">"+i))g-=4;g+=Math.random()*.6;if(g>top){top=g;best=[i,j]}})});
+if(best){hist.push(best.join(">"));if(hist.length>8)hist.shift()}return best}
+const startB=()=>H.map(h=>h.z<-4?2:h.z>4?1:0);
+const holes=H.map((h,i)=>{const m=add(new THREE.CylinderGeometry(.42,.42,.2,20),h.z>4?0x8ecae6:h.z<-4?0xffb4a2:0xf1dfc0,h.px,.12,h.pz);m.i=i;return m});
+const col=H.map((h,i)=>holes[i].material.color.getHex());
+let B=startB(),sel=-1,busy=false,shown=[];const hist=[];
+function draw(msg){shown.forEach(o=>scene.remove(o));shown=[];B.forEach((v,i)=>{if(!v)return;const m=ball(.42,v===1?0x1d4ed8:0xd62828,H[i].px,H[i].pz);m.position.y=i===sel?1.2:.6;m.i=i;shown.push(m)});
+holes.forEach((m,i)=>m.material.color.set(col[i]));if(sel>=0)dests(B,sel).forEach(j=>holes[j].material.color.set(0x22c55e));say(msg)}
+function cpu(){const m=choose(B,2,hist);if(m){B[m[1]]=2;B[m[0]]=0}busy=false;draw("Your turn.");if(won(B,2))end("Computer wins.")}
+tap=()=>{if(busy)return;const h=ray.intersectObjects(holes.concat(shown))[0];if(!h)return;const i=h.object.i;
+if(sel>=0&&dests(B,sel).includes(i)){B[i]=1;B[sel]=0;sel=-1;draw("Computer is moving...");if(won(B,1))return end("You win!");busy=true;setTimeout(cpu,500);return}
+sel=B[i]===1?i:-1;draw(sel>=0?"Tap a green hole.":"Tap one of your blue marbles.")};
+function update(){}
+function front(){const k=Math.max(1,.95/cam.aspect);cam.position.set(0,20*k,11*k);cam.lookAt(0,0,.3)}front();addEventListener("resize",front);
+draw("Move your blue marbles into the red corner.");
+
+let last=0,acc=0;(function loop(t=0){requestAnimationFrame(loop);acc+=Math.min(100,t-last);last=t;while(acc>16){acc-=16;if(on&&!over)update()}ren.render(scene,cam)})();
+</script><a href="../index.html" aria-label="All games" title="All games" onpointerdown="event.stopPropagation()" style="position:fixed;left:6px;bottom:calc(6px + env(safe-area-inset-bottom,0px));z-index:99;width:34px;height:34px;border-radius:50%;background:#000a;color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font:20px/1 system-ui,sans-serif;text-decoration:none">&#8962;</a></body></html>

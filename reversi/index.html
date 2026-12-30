@@ -1,0 +1,50 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reversi</title><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%E2%9A%AB%3C/text%3E%3C/svg%3E">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#14213d;color:#fff;font:700 18px system-ui,sans-serif;touch-action:none}canvas{display:block}#hud{position:fixed;top:8px;width:100%;text-align:center;pointer-events:none}</style></head><body><div id="hud"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script>
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(45,1,.1,200),ren=new THREE.WebGLRenderer({antialias:true});
+ren.setClearColor(0x14213d);document.body.appendChild(ren.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x333355,1));
+function size(){ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;const k=Math.max(1,1/cam.aspect);cam.position.set(0,20*k,15*k);cam.lookAt(0,0,0);cam.updateProjectionMatrix()}
+addEventListener("resize",size);size();
+function add(g,c,x,y,z){const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);scene.add(m);return m}
+const box=(w,h,d,c,x=0,z=0,y=.5)=>add(new THREE.BoxGeometry(w,h,d),c,x,y,z),ball=(r,c,x=0,z=0)=>add(new THREE.SphereGeometry(r,16,12),c,x,.5,z);
+box(14.6,.2,14.6,0x0b3d22,0,0,-.2);
+const say=t=>document.getElementById("hud").textContent=t,ray=new THREE.Raycaster(),mouse=new THREE.Vector2(),keys={};
+let px=null,on=false,over=false;
+function aim(e){mouse.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);ray.setFromCamera(mouse,cam);px=ray.ray.origin.x-ray.ray.direction.x*ray.ray.origin.y/ray.ray.direction.y}
+addEventListener("pointermove",aim);
+addEventListener("pointerdown",e=>{if(over)return location.reload();aim(e);on=true;tap()});
+addEventListener("keydown",e=>{keys[e.key]=1;if(e.key===" "){if(over)location.reload();on=true;fire()}});
+addEventListener("keyup",e=>keys[e.key]=0);
+function steer(p){if(keys.ArrowLeft){p.position.x-=.25;px=null}if(keys.ArrowRight){p.position.x+=.25;px=null}if(px!==null)p.position.x=px;p.position.x=Math.max(-6,Math.min(6,p.position.x))}
+function end(t){over=true;say(t+" Tap to play again.")}
+let tap=()=>{},fire=()=>{};
+const start=()=>{const b=Array(64).fill(0);b[27]=b[36]=-1;b[28]=b[35]=1;return b};
+const DIR=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+function flips(b,i,p){if(b[i])return[];const out=[];for(const[y,x]of DIR){let r=(i>>3)+y,c=(i&7)+x;const run=[];while(r>=0&&r<8&&c>=0&&c<8&&b[r*8+c]===-p){run.push(r*8+c);r+=y;c+=x}if(run.length&&r>=0&&r<8&&c>=0&&c<8&&b[r*8+c]===p)out.push(...run)}return out}
+const moves=(b,p)=>b.map((v,i)=>i).filter(i=>flips(b,i,p).length);
+function play(b,i,p){const n=b.slice();flips(b,i,p).forEach(j=>n[j]=p);n[i]=p;return n}
+const W=[100,-20,10,5,-20,-50,-2,-2,10,-2,1,1,5,-2,1,1];
+const weight=i=>{const r=Math.min(i>>3,7-(i>>3)),c=Math.min(i&7,7-(i&7));return W[r*4+c]};
+const count=(b,p)=>b.filter(v=>v===p).length;
+function score(b,p){return b.reduce((s,v,i)=>s+v*p*weight(i),0)+5*(moves(b,p).length-moves(b,-p).length)}
+function search(b,p,d,a,z){const m=moves(b,p);if(!m.length){if(!moves(b,-p).length)return 1000*(count(b,p)-count(b,-p));return-search(b,-p,d-1,-z,-a)}if(d<=0)return score(b,p);
+for(const i of m){const v=-search(play(b,i,p),-p,d-1,-z,-a);if(v>=z)return v;if(v>a)a=v}return a}
+function best(b,p){let a=-1e9,pick;for(const i of moves(b,p)){const v=-search(play(b,i,p),-p,3,-1e9,-a);if(v>a){a=v;pick=i}}return pick}
+const SQ=1.75,px_=i=>((i&7)-3.5)*SQ,pz_=i=>((i>>3)-3.5)*SQ,tiles=[];
+for(let i=0;i<64;i++){const m=box(SQ*.94,.3,SQ*.94,0x1b7a43,px_(i),pz_(i),0);m.i=i;tiles.push(m)}
+let B=start(),busy=false,shown=[];
+function draw(msg){shown.forEach(o=>scene.remove(o));shown=[];const ok=busy?[]:moves(B,1);
+B.forEach((v,i)=>{if(!v)return;[[.34,v>0?0x111111:0xffffff],[.21,v>0?0xffffff:0x111111]].forEach(([y,c])=>shown.push(add(new THREE.CylinderGeometry(.68,.68,.13,28),c,px_(i),y,pz_(i))))});
+tiles.forEach((m,i)=>m.material.color.set(ok.includes(i)?0x4ade80:0x1b7a43));
+say("Black (you) "+count(B,1)+"   White "+count(B,-1)+". "+msg)}
+function finish(){const a=count(B,1),b=count(B,-1),t=a>b?"You win!":a<b?"Computer wins.":"A draw.";busy=true;draw(t);end(t+" "+a+" to "+b+".")}
+function next(p){if(!moves(B,p).length){if(!moves(B,-p).length)return finish();const msg=p>0?"You have no move.":"Computer passes.";p=-p;busy=p<0;draw(msg)}else{busy=p<0;draw(p>0?"Your turn.":"Computer is thinking...")}
+if(p<0)setTimeout(()=>{B=play(B,best(B,-1),-1);next(1)},700)}
+tap=()=>{if(busy)return;const h=ray.intersectObjects(tiles)[0];if(!h||!flips(B,h.object.i,1).length)return;B=play(B,h.object.i,1);next(-1)};
+function update(){}
+function front(){const k=Math.max(1,.95/cam.aspect);cam.position.set(0,19*k,11*k);cam.lookAt(0,0,.3)}front();addEventListener("resize",front);
+draw("Tap a bright square.");
+
+let last=0,acc=0;(function loop(t=0){requestAnimationFrame(loop);acc+=Math.min(100,t-last);last=t;while(acc>16){acc-=16;if(on&&!over)update()}ren.render(scene,cam)})();
+</script><a href="../index.html" aria-label="All games" title="All games" onpointerdown="event.stopPropagation()" style="position:fixed;left:6px;bottom:calc(6px + env(safe-area-inset-bottom,0px));z-index:99;width:34px;height:34px;border-radius:50%;background:#000a;color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font:20px/1 system-ui,sans-serif;text-decoration:none">&#8962;</a></body></html>

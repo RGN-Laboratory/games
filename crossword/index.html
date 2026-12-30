@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Crossword Puzzle</title><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%93%9D%3C/text%3E%3C/svg%3E">
+<meta name="claude:search" content="A crossword puzzle with animal, science and everyday themes. Each new puzzle arranges the words into an interlocking grid. Tap a square, read the clue and type the answer.">
+<style>
+:root{--bg:#2b3fc4;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#151a4a}}
+:root[data-theme="dark"]{--bg:#151a4a}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:#fff;font-family:system-ui,sans-serif;display:flex;flex-direction:column;text-align:center;overflow:hidden}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px}
+h1{margin:0;font-size:1.2rem}
+#stage{flex:1;min-height:0;position:relative}
+canvas{display:block;position:absolute;inset:0;cursor:pointer}
+#clue{font-weight:800;min-height:2.8em;padding:4px 12px}
+#keys{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;width:min(100%,480px);margin:0 auto;padding:0 8px 10px;box-sizing:border-box}
+button,select{font:800 1rem system-ui,sans-serif;border:0;border-radius:8px;padding:9px 6px;background:#ffd23f;color:#1b1f4a}
+</style>
+</head>
+<body>
+<header>
+  <select id="cat" aria-label="Theme"></select>
+  <h1>Crossword</h1>
+  <button id="again">New puzzle</button>
+</header>
+<div id="stage"></div>
+<div id="clue" aria-live="polite"></div>
+<div id="keys"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $ = id => document.getElementById(id), stage = $('stage');
+const THEMES = {
+  Animals:{TIGER:'Striped big cat',ELEPHANT:'It has a trunk',GIRAFFE:'Tallest animal on land',RABBIT:'Long-eared hopper',MONKEY:'Banana-loving climber',CAMEL:'Ship of the desert',PARROT:'Bird that copies speech',DOLPHIN:'Clever sea mammal',ZEBRA:'Black and white grazer',SNAKE:'Legless reptile'},
+  Science:{PLANET:'It orbits a star',OXYGEN:'Gas we need to breathe',GRAVITY:'Pulls things to the ground',ATOM:'Tiny unit of an element',ENERGY:'Ability to do work',MAGNET:'It attracts iron',COMET:'Icy visitor with a tail',CELL:'Basic unit of life',LASER:'Narrow beam of light',ROCKET:'It launches into space'},
+  Everyday:{PENCIL:'Writing tool you sharpen',UMBRELLA:'Keeps off the rain',KITCHEN:'Room for cooking',CLOCK:'It tells the time',PILLOW:'Rest your head on it',MIRROR:'Shows your reflection',LADDER:'Climb its rungs',BOTTLE:'Holds your water',CANDLE:'Wax light with a wick',WINDOW:'Glass opening in a wall'}
+};
+Object.keys(THEMES).forEach(k => $('cat').add(new Option(k)));
+
+// place words so every crossing matches and no stray neighbours appear
+function layout(words){
+  const cells = new Map(), placed = [], key = (x,y) => x + ',' + y;
+  const fits = (w, x, y, dx, dy) => {
+    if (cells.has(key(x-dx, y-dy)) || cells.has(key(x+dx*w.length, y+dy*w.length))) return false;
+    let crosses = 0;
+    for (let i=0;i<w.length;i++){
+      const cx = x+dx*i, cy = y+dy*i, c = cells.get(key(cx,cy));
+      if (c){ if (c !== w[i]) return false; crosses++; }
+      else if (cells.has(key(cx+dy, cy+dx)) || cells.has(key(cx-dy, cy-dx))) return false;
+    }
+    const xs = [...cells.keys()].map(k => +k.split(',')[0]).concat(x, x+dx*(w.length-1));
+    const ys = [...cells.keys()].map(k => +k.split(',')[1]).concat(y, y+dy*(w.length-1));
+    return (!placed.length || crosses > 0) && Math.max(...xs)-Math.min(...xs) < 12 && Math.max(...ys)-Math.min(...ys) < 12;
+  };
+  for (const w of words){
+    const options = [];
+    if (!placed.length) options.push([0,0,1,0]);
+    else placed.forEach(p => [...p.word].forEach((c, j) => [...w].forEach((d, i) => {
+      if (c !== d) return;
+      const dx = p.dy, dy = p.dx, x = p.x + p.dx*j - dx*i, y = p.y + p.dy*j - dy*i;
+      if (fits(w, x, y, dx, dy)) options.push([x,y,dx,dy]);
+    })));
+    if (!options.length) continue;
+    const [x,y,dx,dy] = options[Math.random()*options.length|0];
+    placed.push({word:w, x, y, dx, dy});
+    [...w].forEach((c, i) => cells.set(key(x+dx*i, y+dy*i), c));
+  }
+  return placed;
+}
+
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+stage.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, 1, .1, 100);
+scene.add(new THREE.AmbientLight(0xffffff, .65));
+const sun = new THREE.DirectionalLight(0xffffff, .4);
+sun.position.set(3, 8, 5);
+scene.add(sun);
+const group = new THREE.Group();
+scene.add(group);
+const geo = new THREE.BoxGeometry(.93, .3, .93);
+let entries, tiles, current, entry, width = 12, depth = 12, done;
+
+function draw(t){
+  const g = t.canvas.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 128);
+  g.fillStyle = '#1b1f4a'; g.textAlign = 'left'; g.textBaseline = 'top';
+  g.font = '700 32px system-ui, sans-serif'; g.fillText(t.number || '', 8, 6);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '800 76px system-ui, sans-serif'; g.fillText(t.letter, 64, 76);
+  t.mesh.material.map.needsUpdate = true;
+}
+function newGame(){
+  const clues = THEMES[$('cat').value];
+  // try several layouts and keep the one with the most words
+  let best = [];
+  for (let i=0;i<30;i++){
+    const l = layout(Object.keys(clues).sort(() => Math.random() - .5));
+    if (l.length > best.length) best = l;
+  }
+  const minX = Math.min(...best.map(p => p.x)), minY = Math.min(...best.map(p => p.y));
+  best.forEach(p => { p.x -= minX; p.y -= minY; });
+  width = Math.max(...best.map(p => p.x + (p.dx ? p.word.length : 1)));
+  depth = Math.max(...best.map(p => p.y + (p.dy ? p.word.length : 1)));
+  group.children.slice().forEach(m => { group.remove(m); m.material.map.dispose(); m.material.dispose(); });
+  tiles = new Map(); done = false;
+  let number = 0;
+  entries = best.sort((a,b) => a.y - b.y || a.x - b.x).map(p => {
+    const start = p.y*100 + p.x;
+    const e = {...p, clue:clues[p.word]};
+    e.cells = [...p.word].map((c, i) => {
+      const x = p.x + p.dx*i, y = p.y + p.dy*i, id = y*100 + x;
+      if (!tiles.has(id)){
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 128;
+        const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({map:new THREE.CanvasTexture(canvas)}));
+        mesh.position.set(x - (width-1)/2, 0, y - (depth-1)/2);
+        mesh.userData.id = id;
+        group.add(mesh);
+        tiles.set(id, {answer:c, letter:'', canvas, mesh});
+      }
+      return id;
+    });
+    const first = tiles.get(start);
+    e.number = first.number || (first.number = ++number);
+    return e;
+  });
+  tiles.forEach(draw);
+  resize();
+  select(entries[0].cells[0], entries[0]);
+}
+function select(id, e){
+  current = id; entry = e;
+  $('clue').textContent = done ? 'Puzzle solved! 🎉'
+    : `${e.number} ${e.dx ? 'Across' : 'Down'}: ${e.clue} (${e.word.length})`;
+  tiles.forEach((t, k) => {
+    const solved = entries.some(w => w.cells.includes(k) && w.cells.every(c => tiles.get(c).letter === tiles.get(c).answer));
+    t.mesh.material.color.set(k === current ? 0xffd23f : solved ? 0x8fe0a0 : entry.cells.includes(k) ? 0xc9d2ff : 0xffffff);
+  });
+}
+function type(L){
+  const t = tiles.get(current), at = entry.cells.indexOf(current);
+  if (done) return;
+  if (L === '⌫'){
+    const back = t.letter ? current : entry.cells[Math.max(0, at-1)];
+    tiles.get(back).letter = ''; draw(tiles.get(back));
+    return select(back, entry);
+  }
+  t.letter = L; draw(t);
+  done = [...tiles.values()].every(c => c.letter === c.answer);
+  select(entry.cells[Math.min(entry.cells.length-1, at+1)], entry);
+}
+for (const L of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ⌫'){
+  const b = document.createElement('button');
+  b.textContent = L; b.onclick = () => type(L);
+  $('keys').appendChild(b);
+}
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'SELECT' || e.ctrlKey || e.metaKey) return;
+  if (/^[a-z]$/i.test(e.key)) type(e.key.toUpperCase());
+  if (e.key === 'Backspace') type('⌫');
+});
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+renderer.domElement.addEventListener('pointerdown', ev => {
+  const r = renderer.domElement.getBoundingClientRect();
+  mouse.set((ev.clientX - r.left)/r.width*2 - 1, -(ev.clientY - r.top)/r.height*2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const hit = ray.intersectObjects(group.children)[0];
+  if (!hit) return;
+  const id = hit.object.userData.id, list = entries.filter(e => e.cells.includes(id));
+  // tapping the same crossing again switches between across and down
+  select(id, id === current ? list.find(e => e !== entry) || entry : list.includes(entry) ? entry : list[0]);
+});
+function resize(){
+  const w = stage.clientWidth, h = stage.clientHeight, t = Math.tan(20*Math.PI/180);
+  renderer.setSize(w, h);
+  camera.aspect = w/h;
+  const d = Math.max((width/2 + .3)/(t*camera.aspect), (depth/2 + .3)/t)*1.05;
+  camera.position.set(0, d*.96, d*.28);
+  camera.lookAt(0, 0, .1);
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(stage);
+$('again').onclick = $('cat').onchange = () => { document.activeElement.blur(); newGame(); };
+newGame();
+renderer.setAnimationLoop(() => {
+  tiles.forEach((t, k) => t.mesh.position.y += ((k === current ? .25 : 0) - t.mesh.position.y)*.25);
+  renderer.render(scene, camera);
+});
+</script>
+<a href="../index.html" aria-label="All games" title="All games" onpointerdown="event.stopPropagation()" style="position:fixed;left:6px;top:76px;z-index:99;width:34px;height:34px;border-radius:50%;background:#000a;color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font:20px/1 system-ui,sans-serif;text-decoration:none">&#8962;</a></body>
+</html>

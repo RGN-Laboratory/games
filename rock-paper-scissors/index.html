@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rock Paper Scissors</title><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%E2%9C%82%EF%B8%8F%3C/text%3E%3C/svg%3E">
+<meta name="claude:search" content="A Rock Paper Scissors game against the computer. Pick a move with the buttons or the R, P and S keys, watch two animated hands shake and reveal, and race to five points. Bright blue arcade style.">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#2b3fc4;--ink:#fff;--btn:#ffd23f;--btnink:#1b1f4a;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#151a4a}}
+:root[data-theme="dark"]{--bg:#151a4a}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:Rubik,system-ui,sans-serif;display:flex;flex-direction:column;text-align:center;overflow:hidden}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 20px;font-weight:500}
+header b{display:block;font-size:2.8rem;font-weight:800;line-height:1}
+h1{font-size:clamp(1rem,3.5vw,1.6rem);margin:0}
+#stage{flex:1;min-height:0;position:relative}
+canvas{display:block;position:absolute;inset:0}
+#msg{font-size:clamp(1.2rem,5vw,2rem);font-weight:800;min-height:2.6em;padding:0 12px}
+nav{display:flex;gap:10px;justify-content:center;padding:0 12px 18px}
+button{flex:1;max-width:160px;border:0;border-radius:16px;padding:14px 4px;font:800 1rem Rubik,system-ui,sans-serif;background:var(--btn);color:var(--btnink);cursor:pointer;box-shadow:0 5px 0 #b98d0c}
+button:active{transform:translateY(4px);box-shadow:0 1px 0 #b98d0c}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+button:disabled{opacity:.55;cursor:default}
+</style>
+</head>
+<body>
+<header>
+  <div>You<b id="you">0</b></div>
+  <h1>Rock Paper Scissors<br><small>First to 5</small></h1>
+  <div>Computer<b id="cpu">0</b></div>
+</header>
+<div id="stage"></div>
+<div id="msg" aria-live="polite">Choose your move</div>
+<nav>
+  <button data-m="rock">✊ Rock</button>
+  <button data-m="paper">✋ Paper</button>
+  <button data-m="scissors">✌️ Scissors</button>
+</nav>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const stage = $('stage'), buttons = [...document.querySelectorAll('button')];
+
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+stage.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, 1, .1, 100);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x334488, .8));
+const sun = new THREE.DirectionalLight(0xffffff, .6);
+sun.position.set(2, 6, 7);
+sun.castShadow = true;
+Object.assign(sun.shadow.camera, {left:-7, right:7, top:7, bottom:-7});
+scene.add(sun);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 20), new THREE.ShadowMaterial({opacity:.25}));
+floor.rotation.x = -Math.PI / 2;
+floor.position.y = -2.2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+function mesh(geo, mat, parent, x=0, y=0, z=0){
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  parent.add(m);
+  return m;
+}
+// A rounded bone pointing along +x, starting at its joint
+function bone(parent, len, r, mat){
+  mesh(new THREE.CylinderGeometry(r, r, len, 20), mat, parent, len/2).rotation.z = Math.PI/2;
+  const ball = new THREE.SphereGeometry(r, 20, 16);
+  mesh(ball, mat, parent);
+  mesh(ball, mat, parent, len);
+}
+function finger(parent, x, y, z, len, r, mat){
+  const a = new THREE.Group(), b = new THREE.Group();
+  a.position.set(x, y, z);
+  b.position.x = len;
+  parent.add(a);
+  a.add(b);
+  bone(a, len, r, mat);
+  bone(b, len*.85, r*.95, mat);
+  return {a, b};
+}
+function makeHand(skin, sleeve, side){
+  const root = new THREE.Group(), g = new THREE.Group();
+  root.add(g);
+  const s = new THREE.MeshStandardMaterial({color:skin, roughness:.55});
+  const c = new THREE.MeshStandardMaterial({color:sleeve, roughness:.8});
+  mesh(new THREE.SphereGeometry(1, 32, 24), s, g).scale.set(.85, .82, .38);
+  mesh(new THREE.CylinderGeometry(.5, .55, 1, 24), s, g, -1).rotation.z = Math.PI/2;
+  mesh(new THREE.CylinderGeometry(.66, .72, 1.3, 24), c, g, -1.95).rotation.z = Math.PI/2;
+  const fingers = [.54,.18,-.18,-.54].map((y, i) => finger(g, .55, y, 0, [.66,.72,.66,.54][i], .18, s));
+  const thumb = finger(g, -.35, .55, .25, .6, .22, s);
+  root.position.x = side * 2.6;
+  root.scale.x = -side;   // mirror the right-hand side
+  scene.add(root);
+  return {root, fingers, thumb, pose:'rock'};
+}
+const player = makeHand(0xffb38a, 0xffd23f, -1);
+const bot = makeHand(0x8fe0d0, 0xff5d73, 1);
+
+const POSES = {
+  rock:     {curl:[1,1,1,1], spread:[0,0,0,0],        thumb:[-.35,-.5]},
+  paper:    {curl:[0,0,0,0], spread:[.16,.05,-.06,-.18], thumb:[.95,-.15]},
+  scissors: {curl:[0,0,1,1], spread:[.3,-.18,0,0],    thumb:[-.5,-.6]}
+};
+function applyPose(h, k){
+  const p = POSES[h.pose], ease = (o, key, v) => o[key] += (v - o[key]) * k;
+  h.fingers.forEach((f, i) => {
+    ease(f.a.rotation, 'y', -1.55 * p.curl[i]);
+    ease(f.b.rotation, 'y', -1.75 * p.curl[i]);
+    ease(f.a.rotation, 'z', p.spread[i]);
+  });
+  ease(h.thumb.a.rotation, 'z', p.thumb[0]);
+  ease(h.thumb.b.rotation, 'z', p.thumb[1]);
+}
+
+const MOVES = Object.keys(POSES), BEATS = {rock:'scissors', paper:'rock', scissors:'paper'};
+const VERB = {rock:'Rock crushes scissors', paper:'Paper covers rock', scissors:'Scissors cut paper'};
+let score = {you:0, cpu:0}, round = null, over = false;
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function play(move){
+  if (round) return;
+  if (over){ score = {you:0, cpu:0}; over = false; showScore(); }
+  round = {move, pick: MOVES[Math.random()*3|0], start: performance.now()};
+  player.pose = bot.pose = 'rock';
+  buttons.forEach(b => b.disabled = true);
+}
+function showScore(){ $('you').textContent = score.you; $('cpu').textContent = score.cpu; }
+function finish(){
+  const {move, pick} = round;
+  let text = 'Draw, go again';
+  if (BEATS[move] === pick){ score.you++; text = VERB[move] + '. You score!'; }
+  else if (BEATS[pick] === move){ score.cpu++; text = VERB[pick] + '. Computer scores.'; }
+  if (score.you === 5 || score.cpu === 5){
+    over = true;
+    text = (score.you === 5 ? 'You win the match! 🎉' : 'Computer wins the match.') + ' Pick a move to restart.';
+  }
+  showScore();
+  $('msg').textContent = text;
+  buttons.forEach(b => b.disabled = false);
+  round = null;
+}
+
+buttons.forEach(b => b.onclick = () => play(b.dataset.m));
+addEventListener('keydown', e => {
+  const m = {r:'rock', p:'paper', s:'scissors'}[e.key.toLowerCase()];
+  if (m) play(m);
+});
+
+function resize(){
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  const t = Math.tan(20 * Math.PI/180);
+  camera.position.set(0, 1, Math.max(5.4 / (t * camera.aspect), 2.6 / t));
+  camera.lookAt(0, 0, 0);
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(stage);
+
+renderer.setAnimationLoop(now => {
+  let y = Math.sin(now/500) * .08, tilt = 0;
+  if (round){
+    const t = (now - round.start) / (calm ? 150 : 450);   // three beats
+    if (t < 3){
+      const swing = calm ? 0 : Math.abs(Math.sin(t * Math.PI));
+      y = swing * .9;
+      tilt = swing * .25;
+      $('msg').textContent = ['Rock…','Paper…','Scissors…'][Math.max(0, t|0)];
+    } else {
+      player.pose = round.move;
+      bot.pose = round.pick;
+      finish();
+    }
+  }
+  [player, bot].forEach((h, i) => {
+    h.root.position.y = y;
+    h.root.rotation.z = (i ? -1 : 1) * tilt;
+    applyPose(h, .25);
+  });
+  renderer.render(scene, camera);
+});
+</script>
+<a href="../index.html" aria-label="All games" title="All games" onpointerdown="event.stopPropagation()" style="position:fixed;left:6px;top:76px;z-index:99;width:34px;height:34px;border-radius:50%;background:#000a;color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font:20px/1 system-ui,sans-serif;text-decoration:none">&#8962;</a></body>
+</html>

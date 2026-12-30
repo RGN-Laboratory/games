@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SOS</title><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%86%98%3C/text%3E%3C/svg%3E">
+<meta name="claude:search" content="A version of the SOS pencil-and-paper grid game. Place an S or an O, spell SOS in any direction to score and play again. Play the computer or a friend on 5x5 to 7x7 boards.">
+<style>
+:root{--bg:#2b3fc4;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#151a4a}}
+:root[data-theme="dark"]{--bg:#151a4a}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:#fff;font-family:system-ui,sans-serif;display:flex;flex-direction:column;text-align:center;overflow:hidden}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 20px}
+header b{display:block;font-size:2.4rem;line-height:1}
+h1{margin:0;font-size:1.6rem}
+#stage{flex:1;min-height:0;position:relative}
+canvas{display:block;position:absolute;inset:0;cursor:pointer}
+#msg{font-size:1.3rem;font-weight:800;min-height:1.8em}
+nav{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:0 12px 12px}
+select,button{font:800 1rem system-ui,sans-serif;border:2px solid #ffd23f;border-radius:12px;padding:10px 12px;background:#ffd23f;color:#1b1f4a}
+button[aria-pressed=false]{background:transparent;color:#fff}
+.letter{width:90px;font-size:1.5rem}
+</style>
+</head>
+<body>
+<header>
+  <div>Red<b id="s0">0</b></div>
+  <h1>SOS</h1>
+  <div>Yellow<b id="s1">0</b></div>
+</header>
+<div id="stage"></div>
+<div id="msg" aria-live="polite"></div>
+<nav><button class="letter" id="S" aria-pressed="true">S</button><button class="letter" id="O" aria-pressed="false">O</button></nav>
+<nav>
+  <select id="mode" aria-label="Opponent"><option value="cpu">Vs computer</option><option value="two">Two players</option></select>
+  <select id="size" aria-label="Board size"><option value="5">5 × 5</option><option value="6">6 × 6</option><option value="7">7 × 7</option></select>
+  <button id="again">New game</button>
+</nav>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $ = id => document.getElementById(id), stage = $('stage');
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+stage.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, 1, .1, 100);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x445599, .9));
+const sun = new THREE.DirectionalLight(0xffffff, .4);
+sun.position.set(3, 8, 4);
+scene.add(sun);
+const group = new THREE.Group();
+scene.add(group);
+
+const face = letter => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#f2f4ff'; g.fillRect(0, 0, 128, 128);
+  g.fillStyle = '#1b1f4a'; g.font = '800 96px system-ui, sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(letter, 64, 70);
+  return new THREE.MeshStandardMaterial({map:new THREE.CanvasTexture(c), roughness:.7});
+};
+const FACES = {'':face(''), S:face('S'), O:face('O')};
+const COLORS = [0xff5d73, 0xffb800], NAMES = ['Red','Yellow'];
+const box = new THREE.BoxGeometry(.92, .3, .92);
+
+let n, cells, tiles, turn, score, letter = 'S', timer;
+const cpuTurn = () => $('mode').value === 'cpu' && turn === 1;
+const pos = i => [i%n - (n-1)/2, Math.floor(i/n) - (n-1)/2];
+
+function pick(L){
+  letter = L;
+  ['S','O'].forEach(k => $(k).setAttribute('aria-pressed', k === L));
+}
+// every SOS that uses cell i, as triples of cell numbers
+function found(i){
+  const r = Math.floor(i/n), c = i%n, out = [];
+  const at = (y, x) => y >= 0 && y < n && x >= 0 && x < n ? cells[y*n + x] : null;
+  for (const [dy, dx] of [[0,1],[1,0],[1,1],[1,-1]]){
+    // k = where cell i sits within the three letters
+    for (let k=0;k<3;k++){
+      const p = [0,1,2].map(j => [r + (j-k)*dy, c + (j-k)*dx]);
+      if (p.map(([y,x]) => at(y,x)).join('') === 'SOS') out.push(p.map(([y,x]) => y*n + x));
+    }
+  }
+  return out;
+}
+function status(){
+  $('s0').textContent = score[0]; $('s1').textContent = score[1];
+  if (cells.every(Boolean)){
+    $('msg').textContent = score[0] === score[1] ? 'It’s a draw!' : `${NAMES[score[0] > score[1] ? 0 : 1]} wins! 🏆`;
+    return;
+  }
+  $('msg').textContent = cpuTurn() ? 'Computer is thinking…' : `${NAMES[turn]} to play`;
+  if (cpuTurn()) timer = setTimeout(computerMove, 650);
+}
+function place(i, L){
+  if (cells[i]) return;
+  cells[i] = L;
+  tiles[i].material = [tiles[i].material[0], tiles[i].material[1], FACES[L], ...tiles[i].material.slice(3)];
+  tiles[i].position.y = .6;
+  const lines = found(i);
+  lines.forEach(t => {
+    const [ax, az] = pos(t[0]), [bx, bz] = pos(t[2]);
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(bx-ax, bz-az) + .5, .06, .11),
+      new THREE.MeshBasicMaterial({color:COLORS[turn]}));
+    bar.position.set((ax+bx)/2, .2 + turn*.01, (az+bz)/2);
+    bar.rotation.y = -Math.atan2(bz-az, bx-ax);
+    group.add(bar);
+  });
+  score[turn] += lines.length;
+  if (!lines.length) turn = 1 - turn;
+  status();
+}
+// take the best scoring move; otherwise avoid setting one up for the opponent
+function computerMove(){
+  const moves = [];
+  cells.forEach((v, i) => { if (!v) for (const L of 'SO'){
+    cells[i] = L;
+    const gain = found(i).length;
+    let risk = 0;
+    if (!gain) cells.forEach((w, j) => { if (!w) for (const M of 'SO'){
+      cells[j] = M;
+      risk = Math.max(risk, found(j).length);
+      cells[j] = null;
+    }});
+    cells[i] = null;
+    moves.push({i, L, value:gain*10 - risk});
+  }});
+  const best = Math.max(...moves.map(m => m.value));
+  const choices = moves.filter(m => m.value === best);
+  const m = choices[Math.random()*choices.length|0];
+  place(m.i, m.L);
+}
+function newGame(){
+  clearTimeout(timer);
+  group.children.slice().forEach(m => group.remove(m));
+  n = +$('size').value;
+  cells = Array(n*n).fill(null);
+  turn = 0; score = [0,0];
+  tiles = cells.map((_, i) => {
+    const t = new THREE.Mesh(box, Array(6).fill(FACES['']));
+    const [x, z] = pos(i);
+    t.position.set(x, 0, z);
+    t.userData.i = i;
+    group.add(t);
+    return t;
+  });
+  resize(); status();
+}
+['S','O'].forEach(L => $(L).onclick = () => pick(L));
+addEventListener('keydown', e => { const k = e.key.toUpperCase(); if (k === 'S' || k === 'O') pick(k); });
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+renderer.domElement.addEventListener('pointerdown', e => {
+  const r = renderer.domElement.getBoundingClientRect();
+  mouse.set((e.clientX - r.left)/r.width*2 - 1, -(e.clientY - r.top)/r.height*2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const hit = ray.intersectObjects(tiles)[0];
+  if (hit && !cpuTurn()) place(hit.object.userData.i, letter);
+});
+function resize(){
+  const w = stage.clientWidth, h = stage.clientHeight, t = Math.tan(20*Math.PI/180);
+  renderer.setSize(w, h);
+  camera.aspect = w/h;
+  const half = (n || 5)/2 + .2, d = Math.max(half/(t*camera.aspect), half/t)*1.05;
+  camera.position.set(0, d*.93, d*.37);
+  camera.lookAt(0, 0, .1);
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(stage);
+$('again').onclick = $('mode').onchange = $('size').onchange = newGame;
+newGame();
+renderer.setAnimationLoop(() => {
+  tiles.forEach(t => t.position.y *= .85);
+  renderer.render(scene, camera);
+});
+</script>
+<a href="../index.html" aria-label="All games" title="All games" onpointerdown="event.stopPropagation()" style="position:fixed;left:6px;top:76px;z-index:99;width:34px;height:34px;border-radius:50%;background:#000a;color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font:20px/1 system-ui,sans-serif;text-decoration:none">&#8962;</a></body>
+</html>

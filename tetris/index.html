@@ -1,0 +1,41 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tetris</title><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%A7%B1%3C/text%3E%3C/svg%3E">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#14213d;color:#fff;font:700 18px system-ui,sans-serif;touch-action:none}canvas{display:block}#hud{position:fixed;top:8px;width:100%;text-align:center;pointer-events:none}</style></head><body><div id="hud"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script>
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(45,1,.1,200),ren=new THREE.WebGLRenderer({antialias:true});
+ren.setClearColor(0x14213d);document.body.appendChild(ren.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x333355,1));
+function size(){ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;const k=Math.max(1,1/cam.aspect);cam.position.set(0,20*k,15*k);cam.lookAt(0,0,0);cam.updateProjectionMatrix()}
+addEventListener("resize",size);size();
+function add(g,c,x,y,z){const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);scene.add(m);return m}
+const box=(w,h,d,c,x=0,z=0,y=.5)=>add(new THREE.BoxGeometry(w,h,d),c,x,y,z),ball=(r,c,x=0,z=0)=>add(new THREE.SphereGeometry(r,16,12),c,x,.5,z);
+box(15,.2,19,0x264653,0,0,-.2);
+const say=t=>document.getElementById("hud").textContent=t,ray=new THREE.Raycaster(),mouse=new THREE.Vector2(),keys={};
+let px=null,on=false,over=false;
+function aim(e){mouse.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);ray.setFromCamera(mouse,cam);px=ray.ray.origin.x-ray.ray.direction.x*ray.ray.origin.y/ray.ray.direction.y}
+addEventListener("pointermove",aim);
+addEventListener("pointerdown",e=>{if(over)return location.reload();aim(e);on=true;tap()});
+addEventListener("keydown",e=>{keys[e.key]=1;if(e.key===" "){if(over)location.reload();on=true;fire()}});
+addEventListener("keyup",e=>keys[e.key]=0);
+function steer(p){if(keys.ArrowLeft){p.position.x-=.25;px=null}if(keys.ArrowRight){p.position.x+=.25;px=null}if(px!==null)p.position.x=px;p.position.x=Math.max(-6,Math.min(6,p.position.x))}
+function end(t){over=true;say(t+" Tap to play again.")}
+let tap=()=>{},fire=()=>{};
+const W=10,H=18,grid=[...Array(H)].map(()=>Array(W).fill(0));
+const S=[["1111",0x00b4d8],["11/11",0xffd166],["010/111",0xb388eb],["110/011",0xef476f],["011/110",0x06d6a0],["100/111",0x118ab2],["001/111",0xf78c6b]];
+let p,x,y,col,t=0,lines=0,drawn=[];
+const fits=(m,a,b)=>m.every((r,j)=>r.every((v,i)=>!v||(a+i>=0&&a+i<W&&b+j<H&&!grid[b+j][a+i])));
+function spawn(){const[s,c]=S[Math.random()*7|0];p=s.split("/").map(r=>[...r].map(Number));col=c;x=3;y=0;if(!fits(p,x,y))end("Game over. Lines "+lines+".")}
+function draw(){drawn.forEach(m=>scene.remove(m));drawn=[];const put=(i,j,c)=>drawn.push(box(.92,.8,.92,c,i-4.5,j-8.5));
+grid.forEach((r,j)=>r.forEach((c,i)=>c&&put(i,j,c)));p.forEach((r,j)=>r.forEach((v,i)=>v&&put(x+i,y+j,col)));if(!over)say("Lines "+lines)}
+function move(d){if(fits(p,x+d,y))x+=d}
+function turn(){const m=p[0].map((_,i)=>p.map(r=>r[i]).reverse());for(const d of[0,-1,1,-2,2])if(fits(m,x+d,y)){p=m;x+=d;return}}
+function down(){if(fits(p,x,y+1)){y++;return true}
+p.forEach((r,j)=>r.forEach((v,i)=>{if(v)grid[y+j][x+i]=col}));
+for(let j=0;j<H;j++)if(grid[j].every(c=>c)){grid.splice(j,1);grid.unshift(Array(W).fill(0));lines++}spawn();return false}
+const act=f=>{if(!over){f();draw()}};
+addEventListener("keydown",e=>{const f={ArrowLeft:()=>move(-1),ArrowRight:()=>move(1),ArrowUp:turn,ArrowDown:down}[e.key];if(f)act(f)});
+fire=()=>act(()=>{while(down());});
+let started=false;tap=()=>{if(!started){started=true;return}act(mouse.y<-.55?()=>{while(down());}:mouse.x<-.33?()=>move(-1):mouse.x>.33?()=>move(1):turn)};
+spawn();draw();say("Tap: left, middle turns, right, bottom drops.");
+function update(){if(++t>Math.max(10,45-lines*2)){t=0;down();draw()}}
+let last=0,acc=0;(function loop(t=0){requestAnimationFrame(loop);acc+=Math.min(100,t-last);last=t;while(acc>16){acc-=16;if(on&&!over)update()}ren.render(scene,cam)})();
+</script><a href="../index.html" aria-label="All games" title="All games" onpointerdown="event.stopPropagation()" style="position:fixed;left:6px;bottom:calc(6px + env(safe-area-inset-bottom,0px));z-index:99;width:34px;height:34px;border-radius:50%;background:#000a;color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font:20px/1 system-ui,sans-serif;text-decoration:none">&#8962;</a></body></html>
