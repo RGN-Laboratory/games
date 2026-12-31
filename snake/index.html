@@ -1,9 +1,12 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <link rel="canonical" href="https://games.rgnlabs.in/snake/" />
+    <meta name="description" content="A version of the classic Snake game. Steer the snake around a tilted board, eat apples to grow and speed up, and avoid the walls and your own tail. Controls are arrow keys, WASD, swipes or on-screen buttons." />
+    <meta name="robots" content="index, follow" />
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Snake</title><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%90%8D%3C/text%3E%3C/svg%3E">
+<title>Play Snake Online | RGN Games</title><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%90%8D%3C/text%3E%3C/svg%3E">
 <meta name="claude:search" content="A version of the classic Snake game. Steer the snake around a tilted board, eat apples to grow and speed up, and avoid the walls and your own tail. Controls are arrow keys, WASD, swipes or on-screen buttons.">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@800&display=swap" rel="stylesheet">
 <style>
@@ -31,7 +34,7 @@ button{font:inherit;background:#ffc233;color:#123c2c;border:0;border-bottom:4px 
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4842078628858594"
      crossorigin="anonymous"></script>
 </head>
-<body>
+<body><h1 style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0">Play Snake online</h1>
 <div id="hud"><span id="score">Score 0</span><span id="best">Best 0</span></div>
 <div id="stage"></div>
 <div id="msg">Press Start, then steer with arrows or swipes.</div>
@@ -118,5 +121,5 @@ function size(){
 addEventListener("resize",size);size();reset();
 (function loop(t=0){requestAnimationFrame(loop);apple.position.y=.55+Math.sin(t/250)*.12;apple.rotation.y=t/700;ren.render(scene,cam)})();
 </script>
-<a href="../index.html" aria-label="All games" title="All games" onpointerdown="event.stopPropagation()" style="position:fixed;left:6px;top:76px;z-index:99;width:34px;height:34px;border-radius:50%;background:#000a;color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font:20px/1 system-ui,sans-serif;text-decoration:none">&#8962;</a></body>
+<a href="../" aria-label="All games" title="All games" onpointerdown="event.stopPropagation()" style="position:fixed;left:6px;top:76px;z-index:99;width:34px;height:34px;border-radius:50%;background:#000a;color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font:20px/1 system-ui,sans-serif;text-decoration:none">&#8962;</a></body>
 </html>
